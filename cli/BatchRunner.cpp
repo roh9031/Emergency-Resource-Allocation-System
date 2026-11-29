@@ -1,0 +1,115 @@
+#include "BatchRunner.h"
+
+#include <cstddef>
+#include <fstream>
+#include <iomanip>
+#include <ostream>
+#include <string>
+#include <vector>
+
+#include "algorithms/AllocatorFactory.h"
+
+// Time O(1) space O(1)
+ExperimentRunner::Grid BatchRunner::defaultGrid(int seeds) {
+    return {{50, 200}, {0.3, 0.5, 0.7, 0.9, 1.1}, {0.1, 0.25, 0.5, 1.0}, {0.1, 0.3, 0.5},
+            seeds, 10};
+}
+
+// Time O(R) space O(1)
+void BatchRunner::writeCsv(const std::vector<ExperimentRunner::Row>& rows, std::ostream& out) {
+    out << "method,seed,sites,depots,scarcity,reach,critical_share,demand,supply,"
+           "delivered,weighted,gap,coverage,min_fill,sites_with_nothing,runtime_ms,valid\n";
+    for (const auto& r : rows) {
+        out << r.method << ',' << r.seed << ',' << r.sites << ',' << r.depots << ','
+            << r.scarcity << ',' << r.reach << ',' << r.criticalShare << ',' << r.demand << ','
+            << r.supply << ',' << r.delivered << ',' << r.weighted << ',' << r.gap << ','
+            << r.coverage << ',' << r.minFill << ',' << r.sitesWithNothing << ','
+            << r.runtimeMs << ',' << (r.valid ? 1 : 0) << '\n';
+    }
+}
+
+namespace {
+
+struct Group {
+    std::string method;
+    double scarcity;
+    int count;
+    double gap, coverage, minFill, runtimeMs;
+};
+
+}  // namespace
+
+// Time O(R G) space O(G)
+void BatchRunner::writeSummary(const std::vector<ExperimentRunner::Row>& rows,
+                               std::ostream& out) {
+    std::vector<Group> groups;
+    for (const auto& r : rows) {
+        std::size_t g = 0;
+        while (g < groups.size() &&
+               !(groups[g].method == r.method && groups[g].scarcity == r.scarcity)) {
+            ++g;
+        }
+        if (g == groups.size()) groups.push_back({r.method, r.scarcity, 0, 0, 0, 0, 0});
+        groups[g].count += 1;
+        groups[g].gap += r.gap;
+        groups[g].coverage += r.coverage;
+        groups[g].minFill += r.minFill;
+        groups[g].runtimeMs += r.runtimeMs;
+    }
+
+    out << "\nMean per method and scarcity (rho = supply / demand)\n"
+        << std::left << std::setw(8) << "Method" << std::right << std::setw(6) << "rho"
+        << std::setw(8) << "runs" << std::setw(12) << "gap" << std::setw(12) << "coverage"
+        << std::setw(12) << "min fill" << std::setw(14) << "runtime ms" << "\n"
+        << std::string(72, '-') << "\n";
+    const std::ios::fmtflags saved = out.flags();
+    for (const auto& g : groups) {
+        out << std::left << std::setw(8) << g.method << std::right << std::fixed
+            << std::setprecision(1) << std::setw(6) << g.scarcity << std::setw(8) << g.count
+            << std::setprecision(3) << std::setw(12) << g.gap / g.count << std::setw(12)
+            << g.coverage / g.count << std::setw(12) << g.minFill / g.count << std::setw(14)
+            << g.runtimeMs / g.count << "\n";
+        out.flags(saved);
+    }
+}
+
+// Time: the experiment's cost; space O(R)
+int BatchRunner::run(int argc, char* argv[], std::ostream& out, std::ostream& err) {
+    if (argc < 2 || argc > 3) {
+        err << "usage: reliefroute-experiments <out.csv> [seeds]\n";
+        return 1;
+    }
+    int seeds = 5;
+    if (argc == 3) {
+        try {
+            std::size_t used = 0;
+            seeds = std::stoi(argv[2], &used);
+            if (used != std::string(argv[2]).size() || seeds < 1) throw 0;
+        } catch (...) {
+            err << "seeds must be a whole number >= 1, got '" << argv[2] << "'\n";
+            return 1;
+        }
+    }
+
+    std::ofstream file(argv[1]);
+    if (!file) {
+        err << "cannot write " << argv[1] << "\n";
+        return 1;
+    }
+
+    const auto methods = AllocatorFactory::createAll();
+    const auto rows = ExperimentRunner().run(defaultGrid(seeds), methods);
+    writeCsv(rows, file);
+
+    int invalid = 0;
+    for (const auto& r : rows) {
+        if (!r.valid) ++invalid;
+    }
+    out << "Wrote " << rows.size() << " rows (" << methods.size() << " methods, " << seeds
+        << " seeds per cell) to " << argv[1] << "\n";
+    if (invalid > 0) {
+        err << invalid << " allocation(s) failed validation, see the 'valid' column\n";
+    }
+    writeSummary(rows, out);
+    return invalid == 0 ? 0 : 1;
+}

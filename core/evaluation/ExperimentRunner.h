@@ -1,0 +1,73 @@
+/* Runs every allocation method on every instance of a parameter grid and
+ records one row per (instance, method): the numbers the research question
+ needs ("when is greedy good enough?")
+ No file or console I/O here; BatchRunner (cli/) writes the rows as CSV
+
+ Metrics per row (computed here until MetricsCalculator is merged):
+   delivered      total kits shipped
+   weighted       urgency-weighted delivery, sum of kits x site urgency
+   gap            (best weighted on this instance - weighted) / best weighted,
+                  0 if the best is 0. "best" is over the methods run; once A4
+                  (the exact optimum) is among them it is the optimality gap
+   coverage       delivered / total demand (0 if demand is 0)
+   minFill        smallest delivered/demand over sites that have demand and
+                  at least one link; 1 if there are none
+   sitesWithNothing  sites with demand > 0 that receive 0 kits
+   runtimeMs      wall time of allocate() (Timer)
+   valid          the AllocationValidator found no violation */
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "algorithms/AllocationStrategy.h"
+#include "io/SampleLoader.h"
+
+class ExperimentRunner {
+public:
+    struct Grid {
+        std::vector<int> sizes;              // number of sites n
+        std::vector<double> scarcities;      // rho
+        std::vector<double> reaches;         // link probability
+        std::vector<double> criticalShares;  // share of critical sites
+        int seeds;                           // seeds 1..seeds per cell
+        int sitesPerDepot;                   // depots = max(1, n / sitesPerDepot)
+    };
+
+    struct Row {
+        std::string method;
+        unsigned seed;
+        int sites;
+        int depots;
+        double scarcity;
+        double reach;
+        double criticalShare;
+        long long demand;
+        long long supply;
+        long long delivered;
+        double weighted;
+        double gap;
+        double coverage;
+        double minFill;
+        int sitesWithNothing;
+        double runtimeMs;
+        bool valid;
+    };
+
+    /* Throws std::invalid_argument if seeds < 1, sitesPerDepot < 1 or
+       methods is empty (generator errors propagate)
+       Rows are ordered by size, scarcity, reach, critical share, seed, then
+       method in the given order
+       Time: sum over the I = |sizes| |scarcities| |reaches| |shares| seeds
+       instances of (generation O(n m) + every method's own cost + metrics
+       O(K (log m + log n) + L)), space O(I k) rows, k = number of methods */
+    std::vector<Row> run(const Grid& grid,
+                         const std::vector<std::unique_ptr<AllocationStrategy>>& methods) const;
+
+    /* Metrics of one result on one instance (gap left at 0; run() fills it
+       in once every method has run). Public so it can be tested directly
+       Time O(K log K + L log L + n log n + m log m) for the validator plus
+       O((K + L) log n) for the sums; space O(K + L + n + m) */
+    static Row measure(const LoadedData& data, const AllocationResult& result);
+};
