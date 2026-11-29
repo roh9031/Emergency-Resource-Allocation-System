@@ -21,6 +21,8 @@ add_library(core STATIC
     core/algorithms/FlowNetwork.cpp
     core/algorithms/LinkMaxFlowAllocator.cpp
     core/algorithms/LinkGreedyAllocator.cpp
+    core/algorithms/LinkMinCostFlowAllocator.cpp
+    core/algorithms/LinkLexicographicFlowAllocator.cpp
     # core/algorithms/Dijkstra.cpp
     # core/algorithms/GreedyAllocator.cpp
     # core/algorithms/FlowBasedAllocator.cpp
@@ -87,6 +89,7 @@ add_executable(unit-tests
     tests/test_cli.cpp
     tests/test_merge_sort.cpp
     tests/test_link_greedy.cpp
+    tests/test_min_cost_flow.cpp
 )
 target_link_libraries(unit-tests PRIVATE core cliui)
 # Lets loader tests find data/sample/ no matter where ctest runs from

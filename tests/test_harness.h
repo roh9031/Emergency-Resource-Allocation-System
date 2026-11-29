@@ -93,3 +93,4 @@ void runTimerTests();
 void runLinkMaxFlowTests();
 void runMergeSortTests();
 void runLinkGreedyTests();
+void runMinCostFlowTests();
