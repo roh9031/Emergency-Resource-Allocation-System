@@ -1,6 +1,7 @@
 #include "BatchRunner.h"
 
 #include <cstddef>
+#include <exception>
 #include <fstream>
 #include <iomanip>
 #include <ostream>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "algorithms/AllocatorFactory.h"
+#include "io/SampleLoader.h"
 
 // Time O(1) space O(1)
 ExperimentRunner::Grid BatchRunner::defaultGrid(int seeds) {
@@ -17,10 +19,11 @@ ExperimentRunner::Grid BatchRunner::defaultGrid(int seeds) {
 
 // Time O(R) space O(1)
 void BatchRunner::writeCsv(const std::vector<ExperimentRunner::Row>& rows, std::ostream& out) {
-    out << "method,seed,sites,depots,scarcity,reach,critical_share,demand,supply,"
+    out << "scenario,method,seed,sites,depots,scarcity,reach,critical_share,demand,supply,"
            "delivered,weighted,gap,coverage,min_fill,sites_with_nothing,runtime_ms,valid\n";
     for (const auto& r : rows) {
-        out << r.method << ',' << r.seed << ',' << r.sites << ',' << r.depots << ','
+        out << r.scenario << ',' << r.method << ',' << r.seed << ',' << r.sites << ','
+            << r.depots << ','
             << r.scarcity << ',' << r.reach << ',' << r.criticalShare << ',' << r.demand << ','
             << r.supply << ',' << r.delivered << ',' << r.weighted << ',' << r.gap << ','
             << r.coverage << ',' << r.minFill << ',' << r.sitesWithNothing << ','
@@ -73,10 +76,96 @@ void BatchRunner::writeSummary(const std::vector<ExperimentRunner::Row>& rows,
     }
 }
 
+// Time O(R) space O(1)
+void BatchRunner::writeScenarioTable(const std::vector<ExperimentRunner::Row>& rows,
+                                     std::ostream& out) {
+    std::size_t nameW = 8;  // "Scenario"
+    for (const auto& r : rows) {
+        if (r.scenario.size() > nameW) nameW = r.scenario.size();
+    }
+    out << "\n" << std::left << std::setw(static_cast<int>(nameW)) << "Scenario" << std::right
+        << std::setw(8) << "Method" << std::setw(8) << "Kits" << std::setw(12) << "Weighted"
+        << std::setw(8) << "Gap" << std::setw(10) << "Coverage" << std::setw(10) << "Min fill"
+        << std::setw(10) << "Nothing" << std::setw(12) << "Runtime ms" << "\n"
+        << std::string(nameW + 78, '-') << "\n";
+    const std::ios::fmtflags saved = out.flags();
+    for (const auto& r : rows) {
+        out << std::left << std::setw(static_cast<int>(nameW)) << r.scenario << std::right
+            << std::setw(8) << r.method << std::setw(8) << r.delivered << std::fixed
+            << std::setprecision(1) << std::setw(12) << r.weighted << std::setprecision(3)
+            << std::setw(8) << r.gap << std::setw(10) << r.coverage << std::setw(10)
+            << r.minFill << std::setw(10) << r.sitesWithNothing << std::setw(12)
+            << r.runtimeMs << "\n";
+        out.flags(saved);
+    }
+}
+
+namespace {
+
+// Folder name without the leading path, used as the scenario label
+std::string lastPart(std::string path) {
+    while (!path.empty() && (path.back() == '/' || path.back() == '\\')) path.pop_back();
+    const std::size_t cut = path.find_last_of("/\\");
+    return cut == std::string::npos ? path : path.substr(cut + 1);
+}
+
+// Counts rows the validator rejected and reports them on err
+int reportInvalid(const std::vector<ExperimentRunner::Row>& rows, std::ostream& err) {
+    int invalid = 0;
+    for (const auto& r : rows) {
+        if (!r.valid) ++invalid;
+    }
+    if (invalid > 0) {
+        err << invalid << " allocation(s) failed validation, see the 'valid' column\n";
+    }
+    return invalid;
+}
+
+}  // namespace
+
+// Time: one run per (folder, method) + loading; space O(R)
+static int runFolders(int argc, char* argv[], std::ostream& out, std::ostream& err) {
+    if (argc < 4) {
+        err << "usage: reliefroute-experiments --folders <out.csv> <folder> [<folder> ...]\n";
+        return 1;
+    }
+    std::ofstream file(argv[2]);
+    if (!file) {
+        err << "cannot write " << argv[2] << "\n";
+        return 1;
+    }
+    const auto methods = AllocatorFactory::createAll();
+    std::vector<ExperimentRunner::Row> rows;
+    for (int i = 3; i < argc; ++i) {
+        LoadedData data;
+        try {
+            data = SampleLoader().load(argv[i]);
+        } catch (const std::exception& e) {
+            err << "cannot load " << argv[i] << ": " << e.what() << "\n";
+            return 1;
+        }
+        if (!data.problems.empty()) {
+            err << argv[i] << ": " << data.problems.size() << " bad line(s) skipped\n";
+        }
+        for (const auto& row : ExperimentRunner().runOnInstance(lastPart(argv[i]), data, methods)) {
+            rows.push_back(row);
+        }
+    }
+    BatchRunner::writeCsv(rows, file);
+    out << "Wrote " << rows.size() << " rows (" << methods.size() << " methods, "
+        << (argc - 3) << " folders) to " << argv[2] << "\n";
+    BatchRunner::writeScenarioTable(rows, out);
+    return reportInvalid(rows, err) == 0 ? 0 : 1;
+}
+
 // Time: the experiment's cost; space O(R)
 int BatchRunner::run(int argc, char* argv[], std::ostream& out, std::ostream& err) {
+    if (argc >= 2 && std::string(argv[1]) == "--folders") {
+        return runFolders(argc, argv, out, err);
+    }
     if (argc < 2 || argc > 3) {
-        err << "usage: reliefroute-experiments <out.csv> [seeds]\n";
+        err << "usage: reliefroute-experiments <out.csv> [seeds]\n"
+               "       reliefroute-experiments --folders <out.csv> <folder> [<folder> ...]\n";
         return 1;
     }
     int seeds = 5;
@@ -101,15 +190,8 @@ int BatchRunner::run(int argc, char* argv[], std::ostream& out, std::ostream& er
     const auto rows = ExperimentRunner().run(defaultGrid(seeds), methods);
     writeCsv(rows, file);
 
-    int invalid = 0;
-    for (const auto& r : rows) {
-        if (!r.valid) ++invalid;
-    }
     out << "Wrote " << rows.size() << " rows (" << methods.size() << " methods, " << seeds
         << " seeds per cell) to " << argv[1] << "\n";
-    if (invalid > 0) {
-        err << invalid << " allocation(s) failed validation, see the 'valid' column\n";
-    }
     writeSummary(rows, out);
-    return invalid == 0 ? 0 : 1;
+    return reportInvalid(rows, err) == 0 ? 0 : 1;
 }

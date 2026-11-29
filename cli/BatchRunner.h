@@ -1,9 +1,14 @@
 /* Batch mode for the experiments (no prompts)
    reliefroute-experiments <out.csv> [seeds]
- Runs every available method over the default grid (scarcity x reach x
- critical share x size, seeds 1..seeds), writes one CSV row per (instance,
- method) and prints a summary table: mean gap, mean coverage and mean minimum
- fill rate per method and scarcity level
+       every available method over the default synthetic grid (scarcity x
+       reach x critical share x size, seeds 1..seeds); prints mean gap,
+       coverage and minimum fill rate per method and scarcity level
+   reliefroute-experiments --folders <out.csv> <folder> [<folder> ...]
+       every available method on each scenario folder (sites.csv, depots.csv,
+       links.csv), e.g. the real-data case study; prints one line per
+       (folder, method)
+ Either way: one CSV row per (instance, method), and every allocation is
+ checked by AllocationValidator (exit code 1 if any fails)
  This is the I/O layer around ExperimentRunner; the numbers come from there */
 #pragma once
 
@@ -31,6 +36,12 @@ public:
        scarcities) of them
        Time O(R G), G = number of groups; space O(G) */
     static void writeSummary(const std::vector<ExperimentRunner::Row>& rows, std::ostream& out);
+
+    /* One line per row: scenario, method, kits, weighted value, gap,
+       coverage, min fill, sites with nothing, runtime
+       Time O(R) space O(1) */
+    static void writeScenarioTable(const std::vector<ExperimentRunner::Row>& rows,
+                                   std::ostream& out);
 
     /* Parses argv, runs, writes the CSV file and prints the summary to out
        Returns 0 on success; 1 (with a message on err) for bad arguments or a

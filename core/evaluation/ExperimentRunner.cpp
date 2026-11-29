@@ -77,11 +77,46 @@ ExperimentRunner::Row ExperimentRunner::measure(const LoadedData& data,
 }
 
 /* Pseudocode
+   for each method: time allocate(data), row = measure(data, result)
+   best = max weighted over these rows
+   gap = (best - weighted) / best for each row (0 if best == 0)
+   Time: the methods' costs + k measure() calls; space O(k) */
+std::vector<ExperimentRunner::Row> ExperimentRunner::runOnInstance(
+    const std::string& scenario, const LoadedData& data,
+    const std::vector<std::unique_ptr<AllocationStrategy>>& methods) const {
+    if (methods.empty()) {
+        throw std::invalid_argument("ExperimentRunner: no methods to run");
+    }
+    std::vector<Row> rows;
+    for (const auto& method : methods) {
+        Timer timer;
+        timer.start();
+        AllocationResult result = method->allocate(data);
+        timer.stop();
+        result.setRuntimeMs(timer.elapsedMs());
+
+        Row row = measure(data, result);
+        row.scenario = scenario;
+        row.sites = static_cast<int>(data.sites.size());
+        row.depots = static_cast<int>(data.depots.size());
+        rows.push_back(row);
+    }
+
+    // Gap against the best method on this same instance
+    double best = 0.0;
+    for (const Row& r : rows) {
+        if (r.weighted > best) best = r.weighted;
+    }
+    for (Row& r : rows) {
+        r.gap = best > 0.0 ? (best - r.weighted) / best : 0.0;
+    }
+    return rows;
+}
+
+/* Pseudocode
    for n in sizes, rho in scarcities, r in reaches, c in shares, s in 1..seeds:
        data = InstanceGenerator.generate(n, max(1, n / sitesPerDepot), rho, r, c, s)
-       for each method: time allocate(data), row = measure(data, result)
-       best = max weighted over this instance's rows
-       gap = (best - weighted) / best for each row (0 if best == 0)
+       rows += runOnInstance("synthetic", data, methods) with the grid values
    Time and space as documented in the header */
 std::vector<ExperimentRunner::Row> ExperimentRunner::run(
     const Grid& grid, const std::vector<std::unique_ptr<AllocationStrategy>>& methods) const {
@@ -102,32 +137,12 @@ std::vector<ExperimentRunner::Row> ExperimentRunner::run(
                         const unsigned seed = static_cast<unsigned>(s);
                         const LoadedData data =
                             InstanceGenerator().generate({n, m, rho, reach, critical, seed});
-
-                        const std::size_t first = rows.size();
-                        for (const auto& method : methods) {
-                            Timer timer;
-                            timer.start();
-                            AllocationResult result = method->allocate(data);
-                            timer.stop();
-                            result.setRuntimeMs(timer.elapsedMs());
-
-                            Row row = measure(data, result);
+                        for (Row row : runOnInstance("synthetic", data, methods)) {
                             row.seed = seed;
-                            row.sites = n;
-                            row.depots = m;
                             row.scarcity = rho;
                             row.reach = reach;
                             row.criticalShare = critical;
                             rows.push_back(row);
-                        }
-
-                        // Gap against the best method on this same instance
-                        double best = 0.0;
-                        for (std::size_t r = first; r < rows.size(); ++r) {
-                            if (rows[r].weighted > best) best = rows[r].weighted;
-                        }
-                        for (std::size_t r = first; r < rows.size(); ++r) {
-                            rows[r].gap = best > 0.0 ? (best - rows[r].weighted) / best : 0.0;
                         }
                     }
                 }

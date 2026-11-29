@@ -117,6 +117,27 @@ void testRunRejectsBadInput() {
     CHECK_THROWS(ExperimentRunner().run(smallGrid(), none), std::invalid_argument);
 }
 
+/* 6. runOnInstance: one row per method with the given label and the
+   instance's own counts, every result valid, the best method's gap 0 */
+void testRunOnInstance() {
+    const auto methods = AllocatorFactory::createAll();
+    const auto rows = ExperimentRunner().runOnInstance("three", threeSites(), methods);
+    CHECK_EQ(rows.size(), methods.size());
+    double minGap = 1.0;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        CHECK_EQ(rows[i].scenario, std::string("three"));
+        CHECK_EQ(rows[i].method, methods[i]->id());
+        CHECK_EQ(rows[i].sites, 3);
+        CHECK_EQ(rows[i].depots, 2);
+        CHECK(rows[i].valid);
+        if (rows[i].gap < minGap) minGap = rows[i].gap;
+    }
+    CHECK(near(minGap, 0.0));
+    const std::vector<std::unique_ptr<AllocationStrategy>> none;
+    CHECK_THROWS(ExperimentRunner().runOnInstance("x", threeSites(), none),
+                 std::invalid_argument);
+}
+
 }  // namespace
 
 void runExperimentRunnerTests() {
@@ -125,4 +146,5 @@ void runExperimentRunnerTests() {
     RUN_TEST(testMeasureEmpty);
     RUN_TEST(testRunRowsOrderAndGap);
     RUN_TEST(testRunRejectsBadInput);
+    RUN_TEST(testRunOnInstance);
 }

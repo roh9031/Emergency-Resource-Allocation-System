@@ -36,6 +36,7 @@ public:
     };
 
     struct Row {
+        std::string scenario;  // "synthetic" for grid rows, a folder name otherwise
         std::string method;
         unsigned seed;
         int sites;
@@ -64,6 +65,16 @@ public:
        O(K (log m + log n) + L)), space O(I k) rows, k = number of methods */
     std::vector<Row> run(const Grid& grid,
                          const std::vector<std::unique_ptr<AllocationStrategy>>& methods) const;
+
+    /* Runs every method once on one given instance (e.g. a real-data folder)
+       and returns one row per method, labelled `scenario`, with gap filled in.
+       Grid fields (seed, scarcity, reach, critical share) are left at 0;
+       sites and depots are the instance's counts
+       Throws std::invalid_argument if methods is empty
+       Time: the methods' costs + measure() per method; space O(k) rows */
+    std::vector<Row> runOnInstance(
+        const std::string& scenario, const LoadedData& data,
+        const std::vector<std::unique_ptr<AllocationStrategy>>& methods) const;
 
     /* Metrics of one result on one instance (gap left at 0; run() fills it
        in once every method has run). Public so it can be tested directly
