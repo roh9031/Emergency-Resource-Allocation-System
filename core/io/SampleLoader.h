@@ -3,7 +3,7 @@
  Depot objects plus the allowed depot->site links. A bad line is reported as
  "<file>:<line>: <message>" and skipped, never a crash. For a duplicate id
  the FIRST occurrence is kept. A link is kept only if both its depot and its
- site were loaded. In iteration 4 ScenarioLoader replaces this class and
+ site were loaded In iteration 4 ScenarioLoader replaces this class and
  links come from travel time <= deadline instead of links.csv */
 #pragma once
 
@@ -13,11 +13,14 @@
 #include "domain/Depot.h"
 #include "domain/Site.h"
 
-// One allowed depot -> site connection, real ids from the files
+/* One allowed depot -> site connection, real ids from the files
+ travelMinutes is 0 for links read from links.csv; RoadLinkBuilder fills it
+ with the Dijkstra travel time when links come from the road network */
 struct Link {
     int depotId;
     int siteId;
     int capacity;
+    double travelMinutes = 0.0;
 };
 
 struct LoadedData {

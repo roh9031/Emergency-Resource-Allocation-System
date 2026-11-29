@@ -20,6 +20,13 @@ int main() {
     runLinkMaxFlowTests();
     runMergeSortTests();
     runLinkGreedyTests();
+    runAllocationValidatorTests();
+    runBruteForceSolverTests();
+    runMaxMinFairTests();
+    runAllocatorFactoryTests();
+    runInstanceGeneratorTests();
+    runExperimentRunnerTests();
+    runBatchRunnerTests();
     runMinCostFlowTests();
 
     if (testing::failures == 0) {

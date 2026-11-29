@@ -12,14 +12,14 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
 - **Title:** OpenFEMA Disaster Declarations Summaries (v2)
 - **Publisher:** FEMA (OpenFEMA)
 - **Page URL:** https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2
-- **File(s) downloaded:** the full CSV of Disaster Declarations Summaries v2 (about 70,600 records). File name: TODO
+- **File(s) downloaded:** the full CSV of Disaster Declarations Summaries v2 (70,599 records). File name: `DisasterDeclarationsSummaries.csv`
 - **Version / vintage:** v2; last data refresh 11-10-2026 (as shown on the page)
 - **Date accessed:** 11/09/2026
 - **License / terms:** OpenFEMA Terms and Conditions page (TODO: URL and summary)
 - **Citation for the report:** TODO: copy the citation format from the OpenFEMA Terms and Conditions page
 - **Notes:**
   - Used for: affected counties (sites).
-  - Columns we'll use: declarationType, fipsCountyCode (others: TODO)
+  - Columns used by `scripts/build_case_study.py`: `disasterNumber`, `declarationType`, `fipsStateCode`, `fipsCountyCode` (to select counties); `state`, `incidentType`, `declarationTitle`, `declarationDate` (to choose the disaster).
   - Known quirks:
     - Keep `declarationType` DR only.
     - Drop `fipsCountyCode` 000 (statewide declarations).
@@ -41,7 +41,7 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
 - **License / terms:** TODO
 - **Citation for the report:** TODO
 - **Notes:**
-  - Used for: demand (population × kits per resident × affected fraction).
+  - Used for: demand. Case study rule: ceil(population / 1,000) kits, i.e. 1 kit per 1,000 residents and the whole county counted as affected (see section 7).
   - Columns we'll use: `SUMLEV` (keep 050), `STATE`, `COUNTY`, `STNAME`, `CTYNAME`, `POPESTIMATE2025`.
   - Known quirks: may need encoding latin-1.
 
@@ -53,15 +53,15 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
 - **Publisher:** CDC/ATSDR
 - **Page URL:** atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html
 - **File(s) downloaded:**
-  - CSV: Year 2022, Geography United States, Geography Type Counties. File name: TODO
-  - 2022 documentation PDF (has the column dictionary). File name: TODO
+  - CSV: Year 2022, Geography United States, Geography Type Counties. File name: `SVI_2022_US_COUNTY.csv`
+  - 2022 documentation PDF. File name: `SVI2022Documentation_ZCTA.pdf` (note: this is the ZCTA documentation; the county file uses the same `RPL_THEMES` definition, but the county documentation PDF should be downloaded for the column dictionary)
 - **Version / vintage:** 2022
 - **Date accessed:** 11/09/2026
 - **License / terms:** TODO
 - **Citation for the report:** TODO (the proposal cites Flanagan et al. 2011 [8] for the SVI method; the dataset itself still needs a citation)
 - **Notes:**
   - Used for: urgency weights.
-  - Columns we'll use: TODO (see the column dictionary in the 2022 documentation PDF)
+  - Columns used: `STCNTY` (5-digit county FIPS) and `RPL_THEMES` (overall SVI percentile, 0-1; `-999` = missing).
   - Known quirks:
     - Don't open in Excel: it drops leading zeros in FIPS codes.
     - Hosting has changed before, so download early.
@@ -83,11 +83,13 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
   Oak Ridge National Laboratory, and United States Department of Homeland Security. HIFLD OPEN Hospitals. Ann Arbor, MI: Inter-university Consortium for Political and Social Research [distributor], 2025-10-22. https://doi.org/10.3886/E239108V1
 - **Notes:**
   - Used for: depot locations; supply is assumed (e.g. proportional to hospital beds).
-  - Columns we'll use: TODO (coordinates, bed counts; exact field names TODO)
+  - Columns used: `ID`, `NAME`, `COUNTYFIPS`, `STATUS`, `TYPE`, `BEDS`, `LATITUDE`, `LONGITUDE`.
+    - `TYPE`: only `GENERAL ACUTE CARE` hospitals become depots (section 7).
   - Known quirks:
     - The original HIFLD Open site was deactivated on August 26, 2025, which is why we use the archive.
-    - GeoJSON coordinates are [longitude, latitude].
-    - Check bed counts for placeholder values.
+    - The GeoJSON *geometry* is in Web Mercator metres (e.g. `[-9628529.2, 3671223.7]`), not degrees; use the `LATITUDE` / `LONGITUDE` properties instead.
+    - `BEDS` uses `-999` as a placeholder for unknown; those hospitals are dropped.
+    - `STATUS` is `OPEN` or `CLOSED`; closed hospitals are dropped.
     - Hosting has changed before, so download early.
   - Fire/EMS stations (listed in `data/README.md`): TODO
 
@@ -105,6 +107,7 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
 - **Citation for the report:** TODO
 - **Notes:**
   - Plan: build the road network from OpenStreetMap with OSMnx in iteration 4, and export it to DIMACS `.gr`/`.co` format, so the C++ reader still takes DIMACS files.
+  - Status: not built yet. The case study (section 7) uses straight-line distance at an assumed speed instead.
   - Used for: travel times via Dijkstra.
   - Region extracted: TODO
   - OSMnx version and query parameters: TODO
@@ -119,7 +122,7 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
 - **Page URL:** https://www.census.gov/geographies/reference-files/2026/geo/gazetter-file.html
 - **File(s) downloaded:**
   - `2026_Gaz_counties_national.zip` (from https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2026_Gazetteer/2026_Gaz_counties_national.zip)
-  - Unzipped: `2026_Gaz_counties_national.txt` (TODO: unzip later amd confirm name)
+  - Inside the zip: `2026_Gaz_counties_national.txt` (confirmed; the script reads it straight from the zip)
 - **Version / vintage:** 2026
 - **Date accessed:** 11/09/2026
 - **License / terms:** TODO
@@ -128,7 +131,99 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
   - Used for: county latitude/longitude for sites.
   - Columns we'll use: `GEOID` (5-digit county FIPS), `NAME`, `INTPTLAT`, `INTPTLONG`.
   - Known quirks:
-    - Tab-separated, not comma-separated.
+    - Pipe-separated (`|`), not comma-separated (checked in the 2026 file).
     - Read `GEOID` as text so leading zeros survive.
     - Strip whitespace from column names (the last header can have trailing spaces).
     - The Census page notes some records contain special characters (e.g. accented county names), so check the file encoding when loading.
+---
+
+## 7. Case study: Hurricane Milton (DR-4834), derived data and assumptions
+
+Built by `scripts/build_case_study.py` (Python standard library only) from
+sources 1, 2, 3, 4 and 6. Output, committed because it is small:
+`data/case_study/milton/` (default scenario) and
+`data/case_study/milton/sensitivity/rho<r>_dl<d>/` (9 variants).
+
+Regenerate (raw files in `data/raw/`):
+
+```bash
+python scripts/build_case_study.py --disaster 4834 --out data/case_study/milton
+```
+
+### Why Milton
+
+Among Florida hurricane major-disaster declarations (DR only) in the FEMA
+file, DR-4834 (declared 2024-10-11, 51 counties) is recent and mid-sized:
+large enough for the methods to differ, small enough for every method to run
+in milliseconds. Alternatives listed at the time: Isaias DR-4955 (2026, 15
+counties), Helene DR-4828 (47), Idalia DR-4734 (49), Nicole DR-4680 (61),
+Ian DR-4673 (67).
+
+### Rules (every assumption)
+
+| Quantity | Rule | Source |
+|----------|------|--------|
+| Sites | every county listed in DR-4834 (`declarationType` = DR, `fipsCountyCode` ≠ 000), one site per county; id = 5-digit county FIPS | FEMA |
+| Site name | `CTYNAME` | Census |
+| Demand | ceil(`POPESTIMATE2025` / 1,000): **1 kit per 1,000 residents**, whole population counted as affected | Census |
+| Urgency | 1 + 9 × `RPL_THEMES` (overall SVI percentile, 0-1), so urgency is in **[1, 10]** and always > 0 | SVI |
+| Missing SVI | a county with `RPL_THEMES` = -999 gets the **median urgency** of the affected counties that have SVI | SVI |
+| Site location | county internal point `INTPTLAT`, `INTPTLONG` | Gazetteer |
+| Depots | HIFLD hospitals in the affected counties that are `OPEN`, have a known bed count (`BEDS` > 0; -999 and other placeholders dropped) and have `TYPE` = `GENERAL ACUTE CARE` (psychiatric, rehabilitation, long-term care, military, children's, special and `NOT AVAILABLE` dropped, so bed counts reflect hospitals that serve the general public); in each county **only the hospital with the most beds** (tie: lower HIFLD `ID`); depot ids 1..m in county-FIPS order | HIFLD |
+| Supply | total supply = round(**ρ** × total demand), split across depots **in proportion to beds** with largest-remainder rounding so the parts add up exactly. Default **ρ = 0.5** | assumption |
+| Travel time | straight-line (haversine, Earth radius 6371.0088 km) distance from the county internal point to the hospital, divided by **50 km/h** | assumption |
+| Link | depot → site exists if travel time ≤ **deadline**. Default **120 minutes** | assumption |
+| Link capacity | the site's demand (never binds) | assumption |
+| Sensitivity set | ρ ∈ {0.3, 0.5, 0.9} × deadline ∈ {60, 120, 240} minutes; everything else unchanged | assumption |
+
+`links.csv` keeps the three columns the loader reads; each folder also has
+`links_detail.csv` (`depotId,siteId,distance_km,travel_minutes`) so the travel
+time of every link can be checked.
+
+### What the script logged (DR-4834)
+
+| Count | Value |
+|-------|-------|
+| Affected counties (sites) | 51 |
+| Counties with missing SVI (given the median urgency) | 0 |
+| Hospitals in the affected counties | 337 |
+| Not open (dropped) | 4 |
+| Open but unknown or placeholder beds (dropped) | 6 |
+| Open with known beds but not general acute care (dropped) | 124 |
+| &nbsp;&nbsp;of which psychiatric / rehabilitation / long-term care / not available / military / children's / special | 45 / 33 / 18 / 11 / 8 / 6 / 3 |
+| Affected counties without a usable hospital | 6 |
+| Depots | 45 |
+| Total demand | 21,881 kits |
+| Total supply (ρ = 0.5) | 10,940 kits |
+| Links (deadline 120 min) | 405 |
+| Sites with no depot within 120 min | 0 |
+
+Sensitivity set (supply depends only on ρ, links only on the deadline):
+
+| Deadline | Links | Sites with no depot within the deadline |
+|----------|-------|-----------------------------------------|
+| 60 min | 133 | 3 |
+| 120 min | 405 | 0 |
+| 240 min | 1,152 | 0 |
+
+| ρ | Total supply |
+|---|--------------|
+| 0.3 | 6,564 |
+| 0.5 | 10,940 |
+| 0.9 | 19,693 |
+
+### Limitations of these assumptions
+
+- **Straight-line travel**: real road distances are longer and water (bays,
+  the Gulf) is crossed in a straight line. Replace with Dijkstra on an
+  OpenStreetMap road network (section 5) when it exists.
+- **Hospitals as depots, beds as stock**: hospitals stand in for relief
+  depots, and bed count is only a proxy for how much a site could hold. Only
+  general acute care hospitals are used, so specialised hospitals (e.g. a
+  large state psychiatric hospital) no longer take big shares of supply.
+- **One depot per county**: the largest hospital only; counties without a
+  usable hospital have no depot but are still served from neighbours.
+- **Whole-county demand**: every resident counts as affected; there is no
+  damage or evacuation data.
+- **A1 depot order**: `links.csv` has no travel-time column, so A1 tries a
+  county's depots in id order, not nearest first.

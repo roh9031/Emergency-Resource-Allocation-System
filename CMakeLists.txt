@@ -29,15 +29,15 @@ add_library(core STATIC
     # core/algorithms/EdmondsKarpAllocator.cpp
     # core/algorithms/MinCostFlowAllocator.cpp
     # core/algorithms/LexicographicFlowAllocator.cpp
-    # core/algorithms/MaxMinFairAllocator.cpp
-    # core/algorithms/AllocatorFactory.cpp
+    core/algorithms/MaxMinFairAllocator.cpp
+    core/algorithms/AllocatorFactory.cpp
 
     # evaluation: checking, measuring, experiments
-    # core/evaluation/AllocationValidator.cpp
+    core/evaluation/AllocationValidator.cpp
     # core/evaluation/MetricsCalculator.cpp
-    # core/evaluation/BruteForceSolver.cpp
-    # core/evaluation/InstanceGenerator.cpp
-    # core/evaluation/ExperimentRunner.cpp
+    core/evaluation/BruteForceSolver.cpp
+    core/evaluation/InstanceGenerator.cpp
+    core/evaluation/ExperimentRunner.cpp
     core/evaluation/Timer.cpp
 
     # io: files in and out, with validation
@@ -65,6 +65,13 @@ target_link_libraries(cliui PUBLIC core)
 add_executable(reliefroute-cli cli/main.cpp)
 target_link_libraries(reliefroute-cli PRIVATE cliui)
 
+# Batch experiments: every method over the parameter grid, results as CSV
+add_library(batch STATIC cli/BatchRunner.cpp)
+target_include_directories(batch PUBLIC cli)
+target_link_libraries(batch PUBLIC core)
+add_executable(reliefroute-experiments cli/experiments_main.cpp)
+target_link_libraries(reliefroute-experiments PRIVATE batch)
+
 # uncomment this code later
 # find_package(Threads REQUIRED)
 # add_executable(reliefroute-server server/main.cpp server/api.cpp)
@@ -89,9 +96,16 @@ add_executable(unit-tests
     tests/test_cli.cpp
     tests/test_merge_sort.cpp
     tests/test_link_greedy.cpp
+    tests/test_allocation_validator.cpp
+    tests/test_brute_force_solver.cpp
+    tests/test_max_min_fair.cpp
+    tests/test_allocator_factory.cpp
+    tests/test_instance_generator.cpp
+    tests/test_experiment_runner.cpp
+    tests/test_batch_runner.cpp
     tests/test_min_cost_flow.cpp
 )
-target_link_libraries(unit-tests PRIVATE core cliui)
+target_link_libraries(unit-tests PRIVATE core cliui batch)
 # Lets loader tests find data/sample/ no matter where ctest runs from
 target_compile_definitions(unit-tests PRIVATE RELIEFROUTE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME unit-tests COMMAND unit-tests)

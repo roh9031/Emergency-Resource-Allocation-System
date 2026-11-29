@@ -5,10 +5,13 @@
 | `raw/` | Original downloads (large) | No (gitignored) |
 | `processed/` | Files produced by the Python scripts in `scripts/` | No (regenerate with scripts) |
 | `sample/` | Tiny hand-made scenarios for testing and demos | Yes |
+| `case_study/` | Real-data scenarios built by `scripts/build_case_study.py` (small CSVs) | Yes |
 
 ## Case study
 
-One past major hurricane disaster declaration in **Florida** (`FL`). Real data is only needed for the iteration-4 case study; the main experiments use synthetic scenarios from `InstanceGenerator`.
+**Hurricane Milton, FEMA DR-4834 (Florida, declared 2024-10-11)**: 51 affected counties as sites, the largest usable general acute care hospital in each as a depot (45 depots). Built by `scripts/build_case_study.py` into `case_study/milton/` (ρ = 0.5, deadline 120 min) plus 9 variants in `case_study/milton/sensitivity/` (ρ ∈ {0.3, 0.5, 0.9} × deadline ∈ {60, 120, 240} min). Every rule, assumption and logged count is in `SOURCES.md` section 7. The main experiments still use synthetic scenarios from `InstanceGenerator`.
+
+`case_study/milton/sensitivity_results.csv` holds A1, A2 and A5 on all 9 variants (from `reliefroute-experiments --folders`).
 
 ## Sources (downloaded into `raw/`)
 
@@ -27,9 +30,12 @@ Exact URLs, versions, access dates, and licenses for every file are in `SOURCES.
 
 ## Derived values (assumptions)
 
-- Demand = population × kits per resident × affected fraction.
-- Depot supply: assumed (e.g., proportional to hospital beds).
-- Travel time: from OSMnx per road segment, based on speed limits, stored in whole seconds (at least 1).
+Case study (full table in `SOURCES.md` section 7):
+
+- Demand = ceil(population / 1,000): 1 kit per 1,000 residents, whole county affected.
+- Urgency = 1 + 9 × SVI overall percentile (`RPL_THEMES`), range 1-10; missing SVI gets the median.
+- Depot supply = round(ρ × total demand), split in proportion to hospital beds.
+- Travel time = straight-line (haversine) distance ÷ 50 km/h; a link exists if it is ≤ the deadline. Planned replacement: OSMnx road travel times (whole seconds, at least 1).
 
 ## Processed files (`processed/`)
 
@@ -46,6 +52,6 @@ Until travel times exist, each scenario also has `links.csv` with columns `depot
 
 ## Scripts (`scripts/`, iteration 4)
 
-- `build_case_study.py`: joins FEMA + Census + SVI + Gazetteer on county FIPS, plus HIFLD hospitals → `sites.csv`, `depots.csv`.
-- `build_road_network.py`: OSMnx download for the affected counties → `roads.gr`, `roads.co`.
-- `plot_results.py`: figures from the experiment CSVs.
+- `build_case_study.py` (done): joins FEMA + Census + SVI + Gazetteer on county FIPS, plus HIFLD hospitals → `sites.csv`, `depots.csv`, `links.csv`, `links_detail.csv` in `case_study/<name>/`, plus the sensitivity variants.
+- `build_road_network.py` (planned): OSMnx download for the affected counties → `roads.gr`, `roads.co`.
+- `plot_results.py` (planned): figures from the experiment CSVs.
