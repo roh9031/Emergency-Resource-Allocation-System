@@ -3,36 +3,26 @@
 #include <stdexcept>
 
 #include "algorithms/LinkGreedyAllocator.h"
+#include "algorithms/LinkLexicographicFlowAllocator.h"
+#include "algorithms/LinkMinCostFlowAllocator.h"
 #include "algorithms/LinkMaxFlowAllocator.h"
 #include "algorithms/MaxMinFairAllocator.h"
 
 namespace {
 
-/* LinkGreedyAllocator (A1) does not implement AllocationStrategy yet (that is
-   part of the A1 iteration 4 work) this adapter lets the factory offer it
-   now delete it and use make_unique<LinkGreedyAllocator>() once A1 derives
-   from AllocationStrategy */
-class GreedyAdapter : public AllocationStrategy {
-public:
-    // Same cost as LinkGreedyAllocator::allocate
-    AllocationResult allocate(const LoadedData& data) const override {
-        return LinkGreedyAllocator().allocate(data);
-    }
-    std::string id() const override { return "A1"; }
-    std::string name() const override { return "greedy (urgency first)"; }
-};
-
 }  // namespace
 
 // Time O(1) space O(1)
 std::vector<std::string> AllocatorFactory::availableIds() {
-    return {"A1", "A2", "A5"};
+    return {"A1", "A2", "A3", "A4", "A5"};
 }
 
 // Time O(1) space O(1)
 std::unique_ptr<AllocationStrategy> AllocatorFactory::create(const std::string& id) {
-    if (id == "A1") return std::make_unique<GreedyAdapter>();
+    if (id == "A1") return std::make_unique<LinkGreedyAllocator>();
     if (id == "A2") return std::make_unique<LinkMaxFlowAllocator>();
+    if (id == "A3") return std::make_unique<LinkLexicographicFlowAllocator>();
+    if (id == "A4") return std::make_unique<LinkMinCostFlowAllocator>();
     // A5's leftover phase uses A2 until A4 exists (see MaxMinFairAllocator.h)
     if (id == "A5") return std::make_unique<MaxMinFairAllocator>();
     throw std::invalid_argument("AllocatorFactory: method '" + id +

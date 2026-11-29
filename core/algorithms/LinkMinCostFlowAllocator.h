@@ -19,10 +19,11 @@
 
 #include <string>
 
+#include "algorithms/AllocationStrategy.h"
 #include "domain/Allocation.h"
 #include "io/SampleLoader.h"
 
-class LinkMinCostFlowAllocator {
+class LinkMinCostFlowAllocator : public AllocationStrategy {
 public:
     virtual ~LinkMinCostFlowAllocator() = default;
 
@@ -37,10 +38,12 @@ public:
        Time O(F * V * E): at most F augmentations (each pushes >= 1 kit), one
        O(V * E) Bellman-Ford each, plus O((m + n + L) log(m + n + L)) setup
        Space O(V + E) */
-    AllocationResult allocate(const LoadedData& data) const;
+    AllocationResult allocate(const LoadedData& data) const override;
 
     // "A4"
-    virtual std::string id() const;
+    std::string id() const override;
+
+    std::string name() const override { return "min-cost flow (max urgency value)"; }
 
 protected:
     /* Decides, after each Bellman-Ford, whether to stop augmenting
