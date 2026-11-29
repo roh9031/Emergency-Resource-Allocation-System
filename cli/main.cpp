@@ -9,7 +9,9 @@
 
 #include "MenuApp.h"
 #include "algorithms/LinkGreedyAllocator.h"
+#include "algorithms/LinkLexicographicFlowAllocator.h"
 #include "algorithms/LinkMaxFlowAllocator.h"
+#include "algorithms/LinkMinCostFlowAllocator.h"
 
 int main(int argc, char* argv[]) {
     std::vector<MenuApp::Method> methods;
@@ -17,6 +19,10 @@ int main(int argc, char* argv[]) {
                        [](const LoadedData& d) { return LinkGreedyAllocator().allocate(d); }});
     methods.push_back({"A2", "max flow",
                        [](const LoadedData& d) { return LinkMaxFlowAllocator().allocate(d); }});
+    methods.push_back({"A3", "lexicographic flow (max kits, then urgency)",
+                       [](const LoadedData& d) { return LinkLexicographicFlowAllocator().allocate(d); }});
+    methods.push_back({"A4", "min-cost flow (max urgency value)",
+                       [](const LoadedData& d) { return LinkMinCostFlowAllocator().allocate(d); }});
 
     MenuApp app(std::move(methods));
     if (argc >= 2) {

@@ -27,6 +27,7 @@ int main() {
     runInstanceGeneratorTests();
     runExperimentRunnerTests();
     runBatchRunnerTests();
+    runMinCostFlowTests();
 
     if (testing::failures == 0) {
         std::cout << "All tests passed.\n";

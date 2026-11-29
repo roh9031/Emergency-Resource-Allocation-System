@@ -100,3 +100,4 @@ void runAllocatorFactoryTests();
 void runInstanceGeneratorTests();
 void runExperimentRunnerTests();
 void runBatchRunnerTests();
+void runMinCostFlowTests();
