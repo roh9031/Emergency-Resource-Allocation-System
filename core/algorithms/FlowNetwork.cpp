@@ -4,6 +4,11 @@
 #include <queue>
 #include<limits>
 
+// Bellman-Ford distance for nodes not reached yet
+namespace {
+constexpr long long kUnreached = std::numeric_limits<long long>::max();
+}  // namespace
+
 // Time O(V) space O(V)
 FlowNetwork::FlowNetwork(int numNodes) {
     if (numNodes <= 0) {
@@ -196,6 +201,77 @@ bool FlowNetwork::findAugmentingPath(int s, int t,
     // No augmenting path exists.
     return false;
   
+}
+
+/* Pseudocode
+   dist[v] = infinity for all v; dist[s] = 0; parentNode[s] = s
+   repeat up to V - 1 rounds:
+       changed = false
+       for every node u with dist[u] < infinity, every edge e = u -> v with cap > 0:
+           if dist[u] + e.cost < dist[v]:
+               dist[v] = dist[u] + e.cost; parentNode[v] = u; parentEdge[v] = i
+               changed = true
+       if not changed: stop early
+   if a round V still changes something: negative cycle -> logic_error
+   store the path; return {t reached, dist[t]}
+   Time O(V * E) space O(V) */
+FlowNetwork::PathResult FlowNetwork::bellmanFord(int s, int t) {
+    checkNode(s);
+    checkNode(t);
+    if (s == t) {
+        throw std::invalid_argument("FlowNetwork::bellmanFord: s == t");
+    }
+    const int n = numNodes();
+    std::vector<long long> dist(n, kUnreached);
+    std::vector<int> parentNode(n, -1);
+    std::vector<int> parentEdge(n, -1);
+    dist[s] = 0;
+    parentNode[s] = s;
+
+    bool changed = true;
+    for (int round = 0; round < n && changed; ++round) {
+        changed = false;
+        for (int u = 0; u < n; ++u) {
+            if (dist[u] == kUnreached) {
+                continue;
+            }
+            for (int i = 0; i < static_cast<int>(adj_[u].size()); ++i) {
+                const Edge& e = adj_[u][i];
+                if (e.cap > 0 && dist[u] + e.cost < dist[e.to]) {
+                    if (round == n - 1) {
+                        // A V-th round that still improves means a cycle
+                        throw std::logic_error(
+                            "FlowNetwork::bellmanFord: negative-cost cycle");
+                    }
+                    dist[e.to] = dist[u] + e.cost;
+                    parentNode[e.to] = u;
+                    parentEdge[e.to] = i;
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    lastParentNode_ = parentNode;
+    lastParentEdge_ = parentEdge;
+    if (dist[t] == kUnreached) {
+        lastS_ = -1;
+        lastT_ = -1;
+        return {false, 0};
+    }
+    lastS_ = s;
+    lastT_ = t;
+    return {true, dist[t]};
+}
+
+// Time O(V) space O(1)
+int FlowNetwork::augment(int s, int t) {
+    if (s != lastS_ || t != lastT_) {
+        throw std::logic_error("FlowNetwork::augment: no stored path for s -> t");
+    }
+    lastS_ = -1;  // a path can be used once; the residual network changes
+    lastT_ = -1;
+    return pushAlongPath(s, t, lastParentNode_, lastParentEdge_);
 }
 
 // Time O(1) space O(1)

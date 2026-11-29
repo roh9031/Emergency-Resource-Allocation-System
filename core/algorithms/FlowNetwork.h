@@ -50,6 +50,29 @@ public:
        space O(V) extra*/
     long long maxFlow(int s, int t);
 
+    // Result of one cheapest-path search: whether t is reachable through
+    // edges with residual capacity, and the total cost of the cheapest path
+    struct PathResult {
+        bool reachable;
+        long long cost;  // 0 when not reachable
+    };
+
+    /* Bellman-Ford over the residual network (edges with cap > 0, which may
+       have negative cost): finds the cheapest s -> t path and stores it so
+       augment() can push flow along it
+       Throws std::out_of_range if s/t is not a node, std::invalid_argument if
+       s == t, std::logic_error if a negative-cost cycle is reachable (cannot
+       happen in successive shortest paths started from zero flow)
+       Time O(V * E) space O(V) */
+    PathResult bellmanFord(int s, int t);
+
+    /* Pushes the bottleneck amount along the path stored by the last
+       bellmanFord(s, t) call (through pushAlongPath) and returns it. The
+       stored path is used up: a second augment needs a new bellmanFord
+       Throws std::logic_error if there is no stored path for s -> t
+       Time O(V) space O(1) */
+    int augment(int s, int t);
+
 private:
     struct Edge {
         int to;          // head node
@@ -89,4 +112,11 @@ private:
 
     std::vector<std::vector<Edge>> adj_;      // adj_[u] = edges leaving u
     std::vector<std::pair<int, int>> edgeRef_; // id -> (node, index in adj_[node])
+
+    // Path found by the last bellmanFord call (same meaning as in
+    // findAugmentingPath); lastS_/lastT_ = -1 when no path is stored
+    std::vector<int> lastParentNode_;
+    std::vector<int> lastParentEdge_;
+    int lastS_ = -1;
+    int lastT_ = -1;
 };
