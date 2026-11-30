@@ -17,7 +17,7 @@ add_library(core STATIC
     core/domain/Site.cpp
     core/domain/Depot.cpp
     core/domain/Params.cpp
-    # core/domain/RoadGraph.cpp
+    core/domain/RoadGraph.cpp
     # core/domain/Scenario.cpp
     # core/domain/SpatialGrid.cpp
     core/domain/Allocation.cpp
@@ -48,7 +48,7 @@ add_library(core STATIC
     # io: files in and out, with validation
     core/io/CsvReader.cpp
     core/io/SampleLoader.cpp
-    # core/io/DimacsGraphReader.cpp
+    core/io/DimacsGraphReader.cpp
     # core/io/ScenarioLoader.cpp
     # core/io/ResultWriter.cpp
 
@@ -129,6 +129,8 @@ add_executable(unit-tests
     tests/test_scenario_repository.cpp
     tests/test_json_mapper.cpp
     tests/test_api_controller.cpp
+    tests/test_road_graph.cpp
+    tests/test_dimacs_graph_reader.cpp
 )
 target_link_libraries(unit-tests PRIVATE core cliui batch api)
 # Lets loader tests find data/sample/ no matter where ctest runs from
