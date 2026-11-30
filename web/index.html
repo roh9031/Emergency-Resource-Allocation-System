@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReliefRoute</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">ReliefRoute <span>emergency relief allocation</span></div>
+  <nav class="tabs">
+    <button class="tab active" data-view="map">Map &amp; run</button>
+    <button class="tab" data-view="compare">Compare</button>
+    <button class="tab" data-view="experiments">Experiments</button>
+  </nav>
+  <div id="status" class="status">connecting…</div>
+</header>
+
+<main>
+  <!-- 1 + 3: scenario map, run panel, what-ifs, roads, editor -->
+  <section id="view-map" class="view active">
+    <aside class="panel">
+      <h2>Scenario</h2>
+      <select id="scenario"></select>
+      <p id="scenario-info" class="muted"></p>
+      <ul id="problems" class="problems"></ul>
+      <div class="row">
+        <input id="search" type="text" placeholder="Find site or depot by id">
+        <button id="search-go">Find</button>
+      </div>
+
+      <h2>Run</h2>
+      <div id="methods" class="checks"></div>
+      <label id="deadline-row" class="row hidden">Deadline (min)
+        <input id="deadline" type="number" min="1" step="1"></label>
+      <button id="run" class="primary">Run</button>
+      <label class="row">Show on map <select id="shown"></select></label>
+      <div id="run-summary" class="summary"></div>
+
+      <details id="whatif">
+        <summary>What-if: depot supplies <span id="whatif-count" class="badge"></span></summary>
+        <p class="muted">Change a supply, then press Run. Only changed depots are sent.</p>
+        <button id="whatif-reset">Reset supplies</button>
+        <div id="supplies" class="supplies"></div>
+      </details>
+
+      <details id="roads-box">
+        <summary>Roads <span id="closed-count" class="badge"></span></summary>
+        <p id="roads-info" class="muted">This scenario has no road network.</p>
+        <label class="row"><input id="roads-show" type="checkbox"> Show roads (click one to close / reopen)</label>
+        <button id="roads-reset">Reopen all roads</button>
+      </details>
+
+      <details id="editor-box">
+        <summary>Edit scenario</summary>
+        <p class="muted">Turn on editing, then click the map to add, drag a marker to move it,
+          click a marker to change or delete it.</p>
+        <label class="row"><input id="edit-on" type="checkbox"> Editing on</label>
+        <label class="row">Add <select id="edit-kind">
+          <option value="site">site</option><option value="depot">depot</option></select></label>
+        <input id="edit-title" type="text" placeholder="Title for the new scenario">
+        <button id="edit-save" class="primary">Save as new scenario</button>
+        <ul id="edit-problems" class="problems"></ul>
+      </details>
+
+      <div class="legend">
+        <div><span class="sq"></span> depot (size = supply)</div>
+        <div><span class="dot"></span> site (color = urgency, or fill after a run)</div>
+        <div class="ramp"><span>0%</span><i></i><span>100% filled</span></div>
+      </div>
+    </aside>
+    <div id="map"></div>
+  </section>
+
+  <!-- 2: comparison dashboard -->
+  <section id="view-compare" class="view">
+    <div class="pad">
+      <h2>Comparison <span id="compare-title" class="muted"></span></h2>
+      <p id="compare-empty" class="muted">Run some methods on the Map &amp; run tab first.</p>
+      <table id="metrics" class="grid"></table>
+      <div class="charts">
+        <div class="chart"><canvas id="chart-weighted"></canvas></div>
+        <div class="chart"><canvas id="chart-delivered"></canvas></div>
+        <div class="chart"><canvas id="chart-fill"></canvas></div>
+        <div class="chart"><canvas id="chart-runtime"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5: experiments -->
+  <section id="view-experiments" class="view">
+    <div class="pad">
+      <h2>Milton sensitivity (rho x deadline)</h2>
+      <label class="row">Metric <select id="sens-metric">
+        <option value="gap">gap to best</option><option value="coverage">coverage</option>
+        <option value="minFill">min fill</option><option value="sitesWithNothing">sites with nothing</option>
+      </select></label>
+      <div id="sens-table"></div>
+
+      <h2>Synthetic grid: greedy gap heat map</h2>
+      <div class="form">
+        <label>Sizes <input id="g-sizes" value="50"></label>
+        <label>Scarcity <input id="g-scarcity" value="0.3,0.5,0.7,0.9,1.1"></label>
+        <label>Reach <input id="g-reach" value="0.1,0.3,0.5"></label>
+        <label>Critical <input id="g-critical" value="0.3"></label>
+        <label>Seeds <input id="g-seeds" type="number" min="1" max="10" value="3"></label>
+        <button id="g-run" class="primary">Run grid</button>
+      </div>
+      <label class="row">Method <select id="g-method"></select>
+        Size <select id="g-size"></select> Critical <select id="g-crit"></select></label>
+      <p id="g-info" class="muted"></p>
+      <div id="heat"></div>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast hidden"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 // Expected allocations worked out by hand from the greedy rule; the max-flow
 // totals (A2) come from data/sample/README.md
 #include <cstddef>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -212,6 +213,66 @@ void testRowOrderDoesNotMatter() {
     }
 }
 
+
+/* 10. Nearest depot first (core/README.md: travel time asc, then id asc):
+   depot 3 is closest, then depot 1, then depot 2, whatever the ids */
+void testNearestDepotFirst() {
+    LoadedData d;
+    addSite(d, 1, 6, 5.0);
+    addDepot(d, 1, 4);
+    addDepot(d, 2, 4);
+    addDepot(d, 3, 4);
+    d.links = {{1, 1, 4, 30.0}, {2, 1, 4, 45.5}, {3, 1, 4, 12.0}};
+    const AllocationResult r = LinkGreedyAllocator().allocate(d);
+    CHECK_EQ(unitsOn(r, 3, 1), 4LL);  // nearest: all it can
+    CHECK_EQ(unitsOn(r, 1, 1), 2LL);  // next nearest: the rest
+    CHECK_EQ(unitsOn(r, 2, 1), 0LL);  // farthest: nothing left to send
+    checkFeasible(d, r);
+}
+
+/* 11. Boundary: equal travel times fall back to the lowest depot id, so
+   links.csv data (all travel times 0) keeps the iteration-3 result */
+void testTravelTieUsesId() {
+    LoadedData d;
+    addSite(d, 1, 5, 5.0);
+    addDepot(d, 1, 4);
+    addDepot(d, 2, 4);
+    addDepot(d, 3, 4);
+    d.links = {{3, 1, 4, 20.0}, {2, 1, 4, 20.0}, {1, 1, 4, 50.0}};
+    const AllocationResult r = LinkGreedyAllocator().allocate(d);
+    CHECK_EQ(unitsOn(r, 2, 1), 4LL);  // tie at 20 min: id 2 before id 3
+    CHECK_EQ(unitsOn(r, 3, 1), 1LL);
+    CHECK_EQ(unitsOn(r, 1, 1), 0LL);
+    const AllocationResult basic = LinkGreedyAllocator().allocate(sample("basic"));
+    CHECK_EQ(basic.totalUnits(), 18LL);  // same as before travel times existed
+}
+
+/* 12. Nearest-first applies per site: the urgent site takes its nearest
+   depot, which can leave a far depot for the next site */
+void testNearestPerSite() {
+    LoadedData d;
+    addSite(d, 1, 3, 9.0);  // more urgent
+    addSite(d, 2, 3, 2.0);
+    addDepot(d, 1, 3);
+    addDepot(d, 2, 3);
+    d.links = {{1, 1, 3, 60.0}, {2, 1, 3, 5.0}, {1, 2, 3, 10.0}, {2, 2, 3, 15.0}};
+    const AllocationResult r = LinkGreedyAllocator().allocate(d);
+    CHECK_EQ(unitsOn(r, 2, 1), 3LL);  // site 1 takes depot 2 (5 min), not depot 1
+    CHECK_EQ(unitsOn(r, 1, 2), 3LL);  // so depot 1 is still full for site 2
+    CHECK_EQ(r.totalUnits(), 6LL);
+}
+
+// 13. Invalid: a negative or NaN travel time is rejected before any work
+void testBadTravelTimeThrows() {
+    LoadedData d;
+    addSite(d, 1, 1, 1.0);
+    addDepot(d, 1, 1);
+    d.links = {{1, 1, 1, -1.0}};
+    CHECK_THROWS(LinkGreedyAllocator().allocate(d), std::invalid_argument);
+    d.links = {{1, 1, 1, std::numeric_limits<double>::quiet_NaN()}};
+    CHECK_THROWS(LinkGreedyAllocator().allocate(d), std::invalid_argument);
+}
+
 }  // namespace
 
 void runLinkGreedyTests() {
@@ -224,4 +285,8 @@ void runLinkGreedyTests() {
     RUN_TEST(testInvalidInputThrows);
     RUN_TEST(testInputUnchanged);
     RUN_TEST(testRowOrderDoesNotMatter);
+    RUN_TEST(testNearestDepotFirst);
+    RUN_TEST(testTravelTieUsesId);
+    RUN_TEST(testNearestPerSite);
+    RUN_TEST(testBadTravelTimeThrows);
 }

@@ -1,6 +1,6 @@
 // Unit tests for AllocationStrategy (core/algorithms/AllocationStrategy.h)
-// allocate() cannot be called yet because Scenario does not exist; the
-// allocator test files test it once Scenario is merged
+// Each allocator's own test file checks its allocate(); this file checks the
+// interface contract itself
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -17,13 +17,12 @@ static_assert(std::is_abstract<AllocationStrategy>::value,
 static_assert(std::has_virtual_destructor<AllocationStrategy>::value,
               "AllocationStrategy needs a virtual destructor");
 
-// Minimal subclass; allocate ignores the scenario, so the incomplete
-// Scenario type is enough here
+// Minimal subclass; allocate ignores the data
 class FakeStrategy : public AllocationStrategy {
 public:
     explicit FakeStrategy(bool* destroyed) : destroyed_(destroyed) {}
     ~FakeStrategy() override { *destroyed_ = true; }
-    AllocationResult allocate(const Scenario&) const override {
+    AllocationResult allocate(const LoadedData&) const override {
         return AllocationResult(id());
     }
     std::string id() const override { return "AX"; }
@@ -42,6 +41,7 @@ void testSubclassThroughBasePointer() {
             std::make_unique<FakeStrategy>(&destroyed);
         CHECK_EQ(s->id(), std::string("AX"));
         CHECK_EQ(s->name(), std::string("Fake strategy"));
+        CHECK_EQ(s->allocate(LoadedData{}).methodId(), std::string("AX"));
         CHECK(!destroyed);
     }
     CHECK(destroyed);

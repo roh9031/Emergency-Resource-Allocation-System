@@ -1,8 +1,8 @@
 # docs/
 
 - `proposal/` — the approved project proposal (PDF).
-- `class-diagram.md` — full class diagram for all layers in Mermaid, referenced by Figure 1 of the proposal (to create).
-- `API.md` — request/response examples for every endpoint (create in iteration 2).
-- `decisions.md` — short log of design decisions and why.
-- `figures/` — final plots and screenshots for the report.
-- `report/` — final report.
+- `figures/` — the report figures, drawn by `scripts/plot_results.py`:
+  `gap_heatmap.png`, `milton_sensitivity.png`, `runtime.png` (shown in the
+  main README's Experiments section).
+
+The REST API is documented next to the frontend in [`web/API.md`](../web/API.md).

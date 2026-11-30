@@ -1,0 +1,8 @@
+c Tiny road network for tests: 4 nodes, a two-way road 1-2-3 and a one-way 3 -> 4
+c weights are travel times in whole seconds
+p sp 4 5
+a 1 2 60
+a 2 1 60
+a 2 3 120
+a 3 2 120
+a 3 4 30

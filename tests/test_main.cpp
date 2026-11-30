@@ -20,6 +20,24 @@ int main() {
     runLinkMaxFlowTests();
     runMergeSortTests();
     runLinkGreedyTests();
+    runAllocationValidatorTests();
+    runBruteForceSolverTests();
+    runMaxMinFairTests();
+    runAllocatorFactoryTests();
+    runInstanceGeneratorTests();
+    runExperimentRunnerTests();
+    runBatchRunnerTests();
+    runMinCostFlowTests();
+    runAllocationServiceTests();
+    runScenarioRepositoryTests();
+    runJsonMapperTests();
+    runApiControllerTests();
+    runRoadGraphTests();
+    runDimacsGraphReaderTests();
+    runMinHeapTests();
+    runDijkstraTests();
+    runSpatialGridTests();
+    runRoadLinkBuilderTests();
 
     if (testing::failures == 0) {
         std::cout << "All tests passed.\n";

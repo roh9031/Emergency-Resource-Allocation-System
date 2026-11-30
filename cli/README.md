@@ -1,17 +1,23 @@
 # cli/
 
-Command-line interface over `core/`. 
+Command-line programs over `core/`. Only UI code lives here; anything
+algorithmic belongs in `core/`.
 
-## Two modes
+## Programs
 
-- **Menu:** `./build/reliefroute-cli` — interactive text menu (see proposal, Algorithm 1).
-- **Batch:** `./build/reliefroute-cli --batch experiments/configs/grid.cfg --out experiments/results/`
+- **`reliefroute-cli`** — interactive text menu (proposal, Algorithm 1): load a
+  sample folder, show load problems, run a method (A1–A5) or compare them all.
+  Bad input is asked again (`InputReader`). One-shot mode:
+  `./build/reliefroute-cli data/sample/motivating` loads, runs and prints the
+  comparison without prompts.
+- **`reliefroute-experiments`** — batch mode, no prompts: every method over the
+  synthetic grid (`./build-release/reliefroute-experiments experiments/results/grid.csv 30`)
+  or over scenario folders (`--folders out.csv <folder> ...`), one CSV row per
+  (instance, method). See the README's Experiments section.
 
-## To do
-
-- [ ] Iteration 1: menu loop, `getValidatedInt` (re-prompt on bad input), load files, search by ID, list by urgency
-- [ ] Iteration 2: run A1/A2, formatted allocation table
-- [ ] Iteration 3: run A3–A5, comparison table
-- [ ] Iteration 4: batch mode with command-line arguments
-
-Only UI code lives here. Anything algorithmic belongs in `core/`.
+| Class | Role |
+|-------|------|
+| `MenuApp` | the menu loop and its screens |
+| `InputReader` | validated integer / text input, re-prompts on bad input |
+| `TablePrinter` | fixed-width allocation and comparison tables |
+| `BatchRunner` | the experiments program: grid or folders → CSV, summary table |
