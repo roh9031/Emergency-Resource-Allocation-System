@@ -20,15 +20,15 @@ Every route, parameter and JSON response is specified in [`API.md`](API.md).
 
 ## Screens
 
-1. **Scenario map** — depots (squares, sized by supply), sites (circles, colored by urgency); click to inspect; search by ID.
-2. **Run panel** — choose method(s); what-if: change depot supplies (`supply` parameter) and re-run; draw deliveries as lines; shade sites by fill rate.
-3. **Comparison dashboard** — metrics table and bar charts for A1–A5.
-4. **Experiments page** — launch a grid; greedy-gap heat map.
+1. **Scenario map** — depots (squares, sized by supply), sites (circles, colored by urgency); click to inspect; search by ID; draw the road network; click a road to close it (and again to reopen).
+2. **Scenario editor** — add, move and delete sites and depots on the map; edit demand, urgency and supply; save as a new scenario (`POST /api/scenarios`).
+3. **Run panel** — choose method(s) and deadline; what-if: change depot supplies and close roads, then re-run; draw deliveries as lines; shade sites by fill rate.
+4. **Comparison dashboard** — metrics table and bar charts for A1–A5.
+5. **Experiments page** — launch a grid; greedy-gap heat map.
 
 ## To do
 
 - [ ] Map loads a scenario and draws one allocation
 - [ ] Run panel with supply what-if, comparison dashboard
+- [ ] Road layer with click-to-close, scenario editor
 - [ ] Experiments page (Milton sensitivity table, grid heat map), screenshots for README
-
-Road closures and the scenario editor were cut from scope with the road network.
