@@ -26,9 +26,34 @@ Every route, parameter and JSON response is specified in [`API.md`](API.md).
 4. **Comparison dashboard** — metrics table and bar charts for A1–A5.
 5. **Experiments page** — launch a grid; greedy-gap heat map.
 
-## To do
+## Running
 
-- [ ] Map loads a scenario and draws one allocation
-- [ ] Run panel with supply what-if, comparison dashboard
-- [ ] Road layer with click-to-close, scenario editor
-- [ ] Experiments page (Milton sensitivity table, grid heat map), screenshots for README
+```bash
+cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+./build-release/reliefroute-server
+```
+
+Then open <http://localhost:8080/>. The server serves this folder, so no CORS
+setup is needed. Leaflet, OpenStreetMap tiles and Chart.js come from the
+internet; without it the page says so (the tables still work).
+
+## Classes (`app.js`)
+
+| Class | Role |
+|-------|------|
+| `ApiClient` | One method per route of `API.md`; turns error JSON into an `Error` with the server's message and problems |
+| `MapView` | Leaflet map: depots, sites, shipment lines, fill-rate colors, road layer on one canvas |
+| `RunPanel` | Method checkboxes, deadline, supply what-ifs, closed roads, turned into `/api/run` parameters |
+| `Dashboard` | Comparison table and Chart.js bar charts for one run |
+| `ExperimentsView` | Milton sensitivity table and the synthetic grid heat map |
+| `Editor` | Working copy of a scenario: add, drag, change, delete; saved with `POST /api/scenarios` |
+| `App` | Wires the panels together |
+
+## Done
+
+- [x] Map loads a scenario and draws one allocation (lines sized by kits, sites shaded by fill)
+- [x] Run panel with supply what-if, comparison dashboard
+- [x] Road layer with click-to-close (shown once the server has `/roads`), scenario editor
+- [x] Experiments page (Milton sensitivity table, grid heat map)
+- [ ] Screenshots for the README
