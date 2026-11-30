@@ -27,17 +27,22 @@ int smallest(int a, int b, int c) {
    order      = sites sorted by UrgencyOrder            (MergeSort, stable)
    depotsById = depots sorted by id; left[d] = supply   (MergeSort)
    byPair     = links sorted by (siteId, depotId)       (MergeSort)
+   nearest    = byPair stably sorted by (siteId, travelMinutes)  (MergeSort):
+                each site's depots nearest first, equal times keep id order
+   nearest    = byPair stably sorted by (siteId, travelMinutes)  (MergeSort):
+                each site's depots nearest first, equal times keep id order
    validate: negative / duplicate ids (adjacent after sorting), negative capacity,
-             unknown depot or site (BinarySearch miss), duplicate link
+             unknown depot or site (BinarySearch miss), duplicate link,
+             negative or NaN travel time
    for each site s in order:
        need = demand(s)
-       k = leftmost link in byPair with siteId == s.id  (BinarySearch)
-       while k < L and byPair[k].siteId == s.id and need > 0:   <- depots in id order
-           d = index of byPair[k].depotId in depotsById  (BinarySearch)
+       k = leftmost link in nearest with siteId == s.id  (BinarySearch)
+       while k < L and nearest[k].siteId == s.id and need > 0:  <- nearest depot first
+           d = index of nearest[k].depotId in depotsById  (BinarySearch)
            amount = min(left[d], need, capacity of link k)
            if amount > 0: ship amount on link k; left[d] -= amount; need -= amount
            k = k + 1
-   Time: three sorts O(n log n + m log m + L log L), then each link is looked
+   Time: four sorts O(n log n + m log m + L log L), then each link is looked
    at once with one O(log m) depot search: O(L log m). Space O(n + m + L) */
 AllocationResult LinkGreedyAllocator::allocate(const LoadedData& data) const {
     // --- 1. Sort copies of the input (the caller's data is never modified)
@@ -105,7 +110,25 @@ AllocationResult LinkGreedyAllocator::allocate(const LoadedData& data) const {
             throw std::invalid_argument("LinkGreedyAllocator: duplicate link" +
                                         linkText(link));
         }
+        // Written as !(t >= 0) so NaN is rejected as well
+        if (!(link.travelMinutes >= 0.0)) {
+            throw std::invalid_argument("LinkGreedyAllocator: negative or NaN travel time" +
+                                        linkText(link));
+        }
+        // Written as !(t >= 0) so NaN is rejected as well
+        if (!(link.travelMinutes >= 0.0)) {
+            throw std::invalid_argument("LinkGreedyAllocator: negative or NaN travel time" +
+                                        linkText(link));
+        }
     }
+
+    /* Serving order (core/README.md): per site, travel time ascending, then id
+       ascending. MergeSort is stable and byPair is already in id order, so
+       equal travel times (all 0 for links.csv) keep the lowest id first */
+    std::vector<Link> nearest = byPair;
+    MergeSort<Link>([](const Link& a, const Link& b) {
+        return a.siteId != b.siteId ? a.siteId < b.siteId : a.travelMinutes < b.travelMinutes;
+    }).sort(nearest);
 
     // --- 3. Greedy: most urgent site first, never undo a shipment
     std::vector<int> left(depotsById.size());  // remaining supply, same order as depotsById
@@ -116,15 +139,15 @@ AllocationResult LinkGreedyAllocator::allocate(const LoadedData& data) const {
     AllocationResult result("A1");
     for (const Site& site : order) {
         int need = site.demand();
-        // byPair is sorted by siteId first, so BinarySearch on siteId finds the
-        // site's first link (its lowest depot id)
-        int k = findFirstLink.find(byPair, site.id());
+        // nearest is sorted by siteId first, so BinarySearch on siteId finds the
+        // site's first link (its nearest depot)
+        int k = findFirstLink.find(nearest, site.id());
         if (k == -1) {
             continue;  // no allowed links: this site gets nothing
         }
-        while (k < static_cast<int>(byPair.size()) && byPair[k].siteId == site.id() &&
+        while (k < static_cast<int>(nearest.size()) && nearest[k].siteId == site.id() &&
                need > 0) {
-            const Link& link = byPair[k];
+            const Link& link = nearest[k];
             const int d = findDepot.find(depotsById, link.depotId);
             const int amount = smallest(left[d], need, link.capacity);
             if (amount > 0) {
