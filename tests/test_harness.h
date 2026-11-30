@@ -107,3 +107,7 @@ void runJsonMapperTests();
 void runApiControllerTests();
 void runRoadGraphTests();
 void runDimacsGraphReaderTests();
+void runMinHeapTests();
+void runDijkstraTests();
+void runSpatialGridTests();
+void runRoadLinkBuilderTests();

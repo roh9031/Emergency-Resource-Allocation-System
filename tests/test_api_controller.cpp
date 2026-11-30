@@ -2,6 +2,7 @@
 // Every route of web/API.md called directly (no socket): statuses, the
 // documented example values, the what-if parameters, the editor round trip
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -9,6 +10,7 @@
 #include <nlohmann/json.hpp>
 
 #include "ApiController.h"
+#include "io/DimacsGraphReader.h"
 #include "test_harness.h"
 
 #ifndef RELIEFROUTE_SOURCE_DIR
@@ -146,6 +148,88 @@ void testSaveScenario() {
              400);
 }
 
+/* A road scenario on data/sample/roads/tiny.gr: 1 <-> 2 (1 min),
+   2 <-> 3 (2 min), one-way 3 -> 4 (0.5 min). The depot sits on node 1 and
+   the sites on nodes 2, 3, 4, so with no access time the road links are
+   1 -> 10 (1 min), 1 -> 20 (3 min), 1 -> 30 (3.5 min) */
+void addTinyRoads(ScenarioRepository& repo) {
+    const std::string dir = std::string(RELIEFROUTE_SOURCE_DIR) + "/data/sample/roads/";
+    auto roads = std::make_shared<const RoadGraph>(
+        DimacsGraphReader().read(dir + "tiny.gr", dir + "tiny.co"));
+    ScenarioRepository::Entry e;
+    e.name = "tinyroads";
+    e.title = "tiny roads";
+    e.data.depots.emplace_back(1, "D", 10, 35.60, -82.55);
+    e.data.sites.emplace_back(10, "on 2", 4, 2.0, 35.58, -82.50);
+    e.data.sites.emplace_back(20, "on 3", 4, 3.0, 35.70, -82.40);
+    e.data.sites.emplace_back(30, "on 4", 4, 4.0, 35.52, -82.65);
+    auto builder = std::make_shared<const RoadLinkBuilder>(*roads, e.data);
+    e.data.links = builder->build(60);
+    e.hasRoads = true;
+    e.deadline = 60;
+    e.roads = roads;
+    e.linkBuilder = builder;
+    repo.add(std::move(e));
+}
+
+// 7. Roads: the /roads layer, closures and deadline on /api/run, road-based editor
+void testRoads() {
+    Fixture f;
+    addTinyRoads(f.repo);
+
+    const auto roads = f.get("/api/scenarios/tinyroads/roads");
+    CHECK_EQ(roads.status, 200);
+    const Json r = body(roads);
+    CHECK_EQ(r["count"].get<int>(), 3);  // 1-2 and 2-3 once each, 3 -> 4 one way
+    CHECK_EQ(r["nodes"].get<int>(), 4);
+    CHECK_EQ(r["roads"][0]["u"].get<int>(), 1);
+    CHECK_EQ(r["roads"][0]["v"].get<int>(), 2);
+    CHECK_EQ(r["roads"][0]["minutes"].get<double>(), 1.0);
+    CHECK(!r["roads"][0].contains("oneWay"));
+    CHECK(r["roads"][2]["oneWay"].get<bool>());
+
+    const Json all = body(f.get("/api/run", {{"scenario", "tinyroads"}, {"methods", "A4"}}));
+    CHECK_EQ(all["network"]["source"].get<std::string>(), std::string("roads"));
+    CHECK_EQ(all["network"]["links"].get<int>(), 3);
+    CHECK(all["results"][0]["shipments"][0].contains("minutes"));
+
+    // closing 2-3 cuts off 20 and 30; it applies to this run only
+    const Json cut = body(f.get("/api/run",
+                                {{"scenario", "tinyroads"}, {"methods", "A4"}, {"closed", "3-2"}}));
+    CHECK_EQ(cut["network"]["links"].get<int>(), 1);
+    CHECK_EQ(cut["network"]["unreachableSites"].size(), static_cast<std::size_t>(2));
+    CHECK_EQ(cut["overrides"]["closed"][0]["u"].get<int>(), 3);
+    CHECK_EQ(body(f.get("/api/run", {{"scenario", "tinyroads"}}))["network"]["links"].get<int>(),
+             3);
+
+    // deadline 3 keeps 1 and 3 minutes, not 3.5
+    const Json dl = body(f.get("/api/run", {{"scenario", "tinyroads"}, {"deadline", "3"}}));
+    CHECK_EQ(dl["network"]["links"].get<int>(), 2);
+    CHECK_EQ(dl["overrides"]["deadline"].get<int>(), 3);
+
+    CHECK_EQ(f.get("/api/run", {{"scenario", "tinyroads"}, {"closed", "1-3"}}).status, 400);
+    CHECK_EQ(f.get("/api/run", {{"scenario", "tinyroads"}, {"closed", "0-1"}}).status, 400);
+    CHECK_EQ(f.get("/api/run", {{"scenario", "tinyroads"}, {"closed", "1-9"}}).status, 400);
+    CHECK_EQ(f.get("/api/run", {{"scenario", "tinyroads"}, {"deadline", "0"}}).status, 400);
+    CHECK_EQ(f.get("/api/run", {{"scenario", "tinyroads"}, {"deadline", "1441"}}).status, 400);
+
+    // editor on a road base: links come from the roads, "links" not needed
+    const auto created = f.post("/api/scenarios", R"({
+        "base": "tinyroads", "title": "new depot on 3", "deadline": 2,
+        "sites": [{"id": 10, "demand": 4, "urgency": 2, "lat": 35.58, "lon": -82.50},
+                  {"id": 30, "demand": 4, "urgency": 4, "lat": 35.52, "lon": -82.65}],
+        "depots": [{"id": 5, "supply": 6, "lat": 35.70, "lon": -82.40}]})");
+    CHECK_EQ(created.status, 201);
+    const Json c = body(created);
+    CHECK(c["hasRoads"].get<bool>());
+    CHECK_EQ(c["deadline"].get<int>(), 2);
+    CHECK_EQ(c["links"].get<int>(), 2);  // 3 -> 2 (2 min) and 3 -> 4 (0.5 min)
+    const std::string name = c["name"].get<std::string>();
+    const Json run2 = body(f.get("/api/run", {{"scenario", name}, {"closed", "2-3"}}));
+    CHECK_EQ(run2["network"]["links"].get<int>(), 1);
+    CHECK_EQ(f.get("/api/scenarios/" + name + "/roads").status, 200);
+}
+
 }  // namespace
 
 void runApiControllerTests() {
@@ -155,4 +239,5 @@ void runApiControllerTests() {
     RUN_TEST(testRunSupplyOverride);
     RUN_TEST(testExperiments);
     RUN_TEST(testSaveScenario);
+    RUN_TEST(testRoads);
 }

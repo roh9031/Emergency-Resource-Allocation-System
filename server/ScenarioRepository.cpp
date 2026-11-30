@@ -4,13 +4,19 @@
 #include <stdexcept>
 #include <utility>
 
+#include "io/DimacsGraphReader.h"
+
 namespace {
 
-// A folder counts as a scenario if its sites.csv can be opened
-bool hasScenario(const std::string& folder) {
-    std::ifstream probe(folder + "/sites.csv");
+bool canOpen(const std::string& path) {
+    std::ifstream probe(path);
     return probe.good();
 }
+
+// A folder counts as a scenario if its sites.csv can be opened
+bool hasScenario(const std::string& folder) { return canOpen(folder + "/sites.csv"); }
+
+constexpr int kMiltonDeadline = 120;  // minutes, as in scripts/build_case_study.py
 
 }  // namespace
 
@@ -20,21 +26,36 @@ int ScenarioRepository::loadFromRoot(const std::string& root) {
         std::string name;
         std::string folder;
         std::string title;
+        int deadline;  // > 0: a Milton scenario, which uses the roads if present
     };
     std::vector<Known> known = {
-        {"basic", "data/sample/basic", "Sample: basic"},
-        {"motivating", "data/sample/motivating", "Sample: motivating (greedy fails)"},
-        {"invalid", "data/sample/invalid", "Sample: invalid lines"},
-        {"large", "data/sample/large", "Sample: large (200 sites)"},
-        {"milton", "data/case_study/milton", "Hurricane Milton DR-4834 (rho 0.5, 120 min)"},
+        {"basic", "data/sample/basic", "Sample: basic", 0},
+        {"motivating", "data/sample/motivating", "Sample: motivating (greedy fails)", 0},
+        {"invalid", "data/sample/invalid", "Sample: invalid lines", 0},
+        {"large", "data/sample/large", "Sample: large (200 sites)", 0},
+        {"milton", "data/case_study/milton", "Hurricane Milton DR-4834 (rho 0.5, 120 min)",
+         kMiltonDeadline},
     };
     for (const char* rho : {"0.3", "0.5", "0.9"}) {
         for (const char* dl : {"60", "120", "240"}) {
             const std::string tag = std::string("rho") + rho + "_dl" + dl;
             known.push_back({"milton_" + tag, "data/case_study/milton/sensitivity/" + tag,
-                             std::string("Milton: rho ") + rho + ", " + dl + " min"});
+                             std::string("Milton: rho ") + rho + ", " + dl + " min",
+                             std::stoi(dl)});
         }
     }
+
+    // One road graph shared by every Milton scenario, read once
+    std::shared_ptr<const RoadGraph> roads;
+    const std::string gr = root + "/data/case_study/milton/roads.gr";
+    const std::string co = root + "/data/case_study/milton/roads.co";
+    if (canOpen(gr) && canOpen(co)) {
+        roads = std::make_shared<const RoadGraph>(DimacsGraphReader().read(gr, co));
+    }
+
+    // The Milton variants differ only in supply, so one builder (one round
+    // of Dijkstra runs) serves them all; a variant with other ids gets its own
+    std::shared_ptr<const RoadLinkBuilder> builder;
 
     int loaded = 0;
     for (const Known& k : known) {
@@ -44,6 +65,24 @@ int ScenarioRepository::loadFromRoot(const std::string& root) {
         e.name = k.name;
         e.title = k.title;
         e.data = SampleLoader().load(folder);
+        if (roads && k.deadline > 0) {
+            // snap the sites and depots, then road links replace links.csv
+            bool reused = false;
+            if (builder) {
+                try {
+                    builder->applyNodes(e.data);
+                    reused = true;
+                } catch (const std::invalid_argument&) {
+                }
+            }
+            // new, not make_shared: see ApiController::saveScenario (GCC warning)
+            if (!reused) builder.reset(new RoadLinkBuilder(*roads, e.data));
+            e.data.links = builder->build(k.deadline);
+            e.hasRoads = true;
+            e.deadline = k.deadline;
+            e.roads = roads;
+            e.linkBuilder = builder;
+        }
         add(std::move(e));
         ++loaded;
     }
@@ -65,7 +104,8 @@ void ScenarioRepository::add(Entry entry) {
 
 // Time and space as documented in the header
 std::string ScenarioRepository::addCustom(const std::string& title, LoadedData data,
-                                          bool hasRoads, int deadline) {
+                                          int deadline, std::shared_ptr<const RoadGraph> roads,
+                                          std::shared_ptr<const RoadLinkBuilder> linkBuilder) {
     std::lock_guard<std::mutex> lock(mutex_);
     std::string name;
     do {
@@ -75,8 +115,10 @@ std::string ScenarioRepository::addCustom(const std::string& title, LoadedData d
     e.name = name;
     e.title = title.empty() ? name : title;
     e.data = std::move(data);
-    e.hasRoads = hasRoads;
+    e.hasRoads = roads != nullptr;
     e.deadline = deadline;
+    e.roads = std::move(roads);
+    e.linkBuilder = std::move(linkBuilder);
     entries_.push_back(std::make_shared<const Entry>(std::move(e)));
     return name;
 }

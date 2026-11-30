@@ -97,21 +97,21 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
 
 ## 5. Road network
 
-- **Title:** DIMACS 9th Challenge, `USA-road-d.FLA` (planned); replacement built from OpenStreetMap with OSMnx
-- **Publisher:** TODO
-- **Page URL:** TODO
-- **File(s) downloaded:** none. The DIMACS download is blocked from our network (the server returns a 236-byte error page; tried http and https on 11/09/2026).
-- **Version / vintage:** TODO
-- **Date accessed:** tried 11/09/2026 (DIMACS)
-- **License / terms:** Attribution: © OpenStreetMap contributors. License name: TODO
-- **Citation for the report:** TODO
+- **Title:** OpenStreetMap road data for Florida, downloaded with OSMnx (replaces the planned DIMACS 9th Challenge `USA-road-d.FLA`)
+- **Publisher:** OpenStreetMap contributors, through the Overpass API; downloaded with OSMnx (Boeing, G. 2017/2025)
+- **Page URL:** https://www.openstreetmap.org/ , https://osmnx.readthedocs.io/
+- **File(s) downloaded:** one Overpass response (cached in `data/raw/osm_cache/`, git-ignored, about 150 MB); exported as `case_study/milton/roads.gr` (1.5 MB) and `roads.co` (1.4 MB)
+- **Version / vintage:** OpenStreetMap data as of the download date; OSMnx 2.2.0, networkx 3.7
+- **Date accessed:** 11/30/2026 (the DIMACS server was tried on 11/09/2026 and returned a 236-byte error page over http and https)
+- **License / terms:** Open Database License (ODbL) 1.0. Attribution: © OpenStreetMap contributors
+- **Citation for the report:** OpenStreetMap contributors (2026). Planet dump retrieved from https://planet.openstreetmap.org. Boeing, G. (2025). Modeling and Analyzing Urban Networks and Amenities with OSMnx. Geographical Analysis.
 - **Notes:**
-  - Plan: build the road network from OpenStreetMap with OSMnx in iteration 4, and export it to DIMACS `.gr`/`.co` format, so the C++ reader still takes DIMACS files.
-  - Status: in progress (`scripts/build_road_network.py`). Until it is built, the case study (section 7) uses straight-line distance at an assumed speed.
-  - Used for: travel times via Dijkstra.
-  - Region extracted: TODO
-  - OSMnx version and query parameters: TODO
-  - Known quirks: TODO
+  - Built by `scripts/build_road_network.py` in DIMACS `.gr`/`.co` format, so the C++ reader (`DimacsGraphReader`) takes the same format the DIMACS files use.
+  - Region: bounding box of the 51 Milton counties and 45 depots plus 0.2°: S 24.381, W -83.839, N 30.853, E -79.928 (peninsular Florida).
+  - Roads: `highway` = motorway, trunk, primary, secondary and their `_link` ramps; one Overpass query (`max_query_area_size` raised so OSMnx does not split the box into ~100 slow queries).
+  - Graph: OSMnx simplified (junctions and dead ends only), then the largest strongly connected component: 55,156 of 57,550 nodes, 94,476 arcs. Every node can reach every other, so a snapped site is never stranded.
+  - Travel time: OSMnx edge speeds (OSM `maxspeed` where tagged, otherwise the mean of that highway type), rounded to whole seconds (≥ 1); of two arcs u → v the faster is kept.
+  - Known quirks: most of Florida's primary and trunk roads are divided highways mapped as two one-way carriageways (84% of primary and 90% of trunk ways are one-way), so only 19% of arcs have a reverse arc and closing a divided highway means closing both carriageways. Minor roads are left out, so county centres and hospitals are connected to their nearest node by an "access" leg at 30 km/h.
 
 ---
 
@@ -215,8 +215,9 @@ Sensitivity set (supply depends only on ρ, links only on the deadline):
 ### Limitations of these assumptions
 
 - **Straight-line travel**: real road distances are longer and water (bays,
-  the Gulf) is crossed in a straight line. Replace with Dijkstra on an
-  OpenStreetMap road network (section 5) when it exists.
+  the Gulf) is crossed in a straight line. This applies to `links.csv` and
+  the sensitivity results; the web app uses Dijkstra on the OpenStreetMap
+  road network (section 5) instead.
 - **Hospitals as depots, beds as stock**: hospitals stand in for relief
   depots, and bed count is only a proxy for how much a site could hold. Only
   general acute care hospitals are used, so specialised hospitals (e.g. a

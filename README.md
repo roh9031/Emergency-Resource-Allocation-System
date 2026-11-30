@@ -159,7 +159,8 @@ Real public data for Florida's 51 Milton counties, built by `scripts/build_case_
 
 - demand = 1 kit per 1,000 residents (Census 2025); urgency = 1 + 9 × SVI percentile (1-10), median if missing;
 - depots = the largest open general acute care hospital with a known bed count in each county (psychiatric, rehabilitation, long-term care, military, children's and other types excluded); supply = ρ × total demand, split by beds;
-- travel time = straight-line distance ÷ 50 km/h; a link exists if it is ≤ the deadline. Road travel times (OpenStreetMap + Dijkstra) are in progress and will replace this.
+- travel time in `links.csv` (and the table below) = straight-line distance ÷ 50 km/h; a link exists if it is ≤ the deadline;
+- travel time in the web app = Dijkstra on the OpenStreetMap major roads (`roads.gr`, 55,156 nodes, 94,476 arcs, `data/SOURCES.md` section 5) + a 30 km/h access leg from each county centre or hospital to its nearest road node.
 
 Default scenario ρ = 0.5, deadline 120 min. Sensitivity set: ρ ∈ {0.3, 0.5, 0.9} × deadline ∈ {60, 120, 240} min; results in `data/case_study/milton/sensitivity_results.csv` (all 45 allocations valid). A4 is the exact optimum (bold); A3 gives the same allocation as A4 on every scenario (see below), so it is not listed:
 
@@ -181,6 +182,8 @@ Default scenario ρ = 0.5, deadline 120 min. Sensitivity set: ρ ∈ {0.3, 0.5, 
 - **A3 = A4 here**: with no travel-time cost on links, every augmenting path in A4 lowers the cost, so the urgency optimum is always also a maximum flow.
 - A5's guarantee is phase 1: every reachable county gets ⌊λ·demand⌋. Rounding down makes small counties' fill slightly below λ, and the leftover (A4) goes to urgent counties, so the min fill reported for A5 is the phase 1 floor unless the leftover happens to top it up.
 - With a 60-minute deadline, 3 counties have no hospital in range, so every method leaves them empty.
+
+**With road travel times** (server, `GET /api/run?scenario=milton`): at 120 min the roads give 714 links instead of 405, since major roads are faster than 50 km/h. Weighted A1 / A2 / **A4** / A5 = 90,681 / 79,829 / **91,043** / 82,247; A1 is 0.4% from the optimum; counties with nothing 19 / 15 / 23 / 0. A 45-minute deadline leaves 99 links and 9 counties out of reach. Closing 200 roads and rebuilding every link (45 Dijkstra runs) takes 0.26 s.
 
 ## Tests
 
@@ -204,24 +207,24 @@ One test executable (`unit-tests`) runs every test file in [`tests/`](tests/) wi
 | Binary search | Complete | `BinarySearch` template, used by the greedy allocator |
 | Merge sort | Complete | `MergeSort` template (stable) and `UrgencyOrder`, 7 unit tests |
 | A1 greedy (second approach) | Complete over `links.csv` | `LinkGreedyAllocator`, 9 unit tests, in the menu; remaining (iteration 4): depot order by travel time |
-| Road network and Dijkstra travel times | In progress (iteration 4) | OpenStreetMap roads → DIMACS; `RoadGraph`, `DimacsGraphReader`, `Dijkstra`, `SpatialGrid`; links when road travel time ≤ deadline; road closures |
+| Road network and Dijkstra travel times | Complete | `scripts/build_road_network.py` (OSMnx → DIMACS, 55,156 nodes); `RoadGraph`, `DimacsGraphReader`; `Dijkstra` with our own `MinHeap` (checked against Bellman–Ford); `SpatialGrid` nearest node (checked against a full scan); `RoadLinkBuilder`: links when travel time ≤ deadline, road closures |
 | A5 max-min fair | Complete | `MaxMinFairAllocator`: exact binary search over fill rates k/dⱼ with max flow as the check, leftover by A4; 9 unit tests |
 | A3, A4 (min-cost flow, Bellman–Ford) | Complete | `LinkMinCostFlowAllocator` (A4, exact urgency optimum), `LinkLexicographicFlowAllocator` (A3); 13 unit tests incl. a brute-force oracle on 300 instances |
 | Allocation validator, brute-force checker | Complete | `AllocationValidator` checks every result; `BruteForceSolver` matches A2 on 300 random tiny instances |
 | Allocator factory | Complete | `AllocatorFactory`: every method created by id |
 | Comparison experiments | Complete (A1–A5) | `InstanceGenerator`, `ExperimentRunner`, `reliefroute-experiments` (synthetic grid and folders) |
-| Real-data case study | Complete | Hurricane Milton DR-4834, 51 counties, 9-scenario sensitivity set; straight-line travel times |
+| Real-data case study | Complete | Hurricane Milton DR-4834, 51 counties, 9-scenario sensitivity set (straight-line travel times); road travel times in the web app |
 | Allocation service | Complete | `AllocationService`: one entry point that runs, times, validates and measures methods; supply what-if; grid averages; 6 unit tests |
-| REST server | Complete (roads pending) | `reliefroute-server`: every route of `web/API.md`; `ApiController`, `JsonMapper`, `ScenarioRepository`, `ApiServer`; 14 unit tests without a socket; road closures and road-based editor links wait for the road network |
+| REST server | Complete | `reliefroute-server`: every route of `web/API.md` incl. the road layer, road closures, deadline and road-based editor links; `ApiController`, `JsonMapper`, `ScenarioRepository`, `ApiServer`; 15 unit tests without a socket |
 | Web frontend | In progress | `web/`: map, run panel, dashboard, road closures, editor, experiments page |
 
 ## Known limitations
 
-- **Links are given, not computed from roads.** Sample links come from `links.csv`; the case study derives them from straight-line distance at 50 km/h, which underestimates real travel, especially across water. Road travel times (OpenStreetMap + Dijkstra) are in progress.
+- **The sensitivity table uses straight-line links.** `links.csv` and `sensitivity_results.csv` come from straight-line distance at 50 km/h; only the web app uses road travel times. Sample scenarios have hand-made links and no roads.
+- **Major roads only.** Minor roads are left out to keep the graph small, so each point reaches the network by a straight 30 km/h access leg. Florida's divided highways are two one-way carriageways in OpenStreetMap, so closing one means closing both.
 - **A3 and A4 coincide on link-only data.** Links carry no cost, so the urgency optimum is always a maximum flow; A3 would differ from A4 only with a cost on links (such as travel time).
 - **A5 never moves a fair shipment.** Its leftover phase (A4) works on what phase 1 leaves, so A5 can deliver fewer kits than A2 or A4 (e.g. 17,151 vs 17,712 on Milton ρ = 0.9, 60 min).
 - **A1 tries depots in ID order.** Without travel times, each site's depots are tried lowest ID first; in iteration 4 the order becomes nearest depot first.
-- **Coordinates are used only for straight-line distance so far.** `lat` and `lon` set the case-study links (haversine) and place sites and depots on the map; road routing is in progress.
 - **A2 looks up sites and depots by linear scan**, which is O(n) per link. That is fine for these sizes. A1 already uses sort once + binary search, and A2 will share that in iteration 4.
 - **Edited scenarios live in memory.** `POST /api/scenarios` keeps them until the server restarts; nothing is written to disk.
 
