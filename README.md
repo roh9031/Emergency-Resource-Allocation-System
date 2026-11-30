@@ -43,7 +43,7 @@ Until travel times exist (iteration 4), the allowed depot → site connections c
 
 ## Build
 
-Requirements: a C++17 compiler (GCC 9+ or Clang 10+) and CMake 3.16+. No other libraries are needed. On Windows we use [MSYS2](https://www.msys2.org/) UCRT64 (`g++`, `cmake`, `ninja`).
+Requirements: a C++17 compiler (GCC 9+ or Clang 10+) and CMake 3.16+. Nothing to install: the two libraries the server uses are single headers already in `third_party/` (see below). On Windows we use [MSYS2](https://www.msys2.org/) UCRT64 (`g++`, `cmake`, `ninja`); with MinGW the executables are linked statically, so they run from any terminal.
 
 From the repository root:
 
@@ -52,11 +52,30 @@ cmake -S . -B build
 cmake --build build
 ```
 
-**Windows, Git Bash:** if the tests or the program exit immediately with code `0xc0000139`, Git's own older `libstdc++-6.dll` is being found before the compiler's. Put the compiler's folder first on `PATH`, once per terminal or in `~/.bashrc`:
+**Windows, Git Bash:** `cmake` and `g++` must be the MSYS2 ones. Put the compiler's folder first on `PATH`, once per terminal or in `~/.bashrc`:
 
 ```bash
 export PATH="/c/msys64/ucrt64/bin:$PATH"
 ```
+
+(Builds made before static linking was added could crash or exit with `0xc0000139` when Git's older `libstdc++-6.dll` was found first; rebuild to fix.)
+
+## Web app (server + browser)
+
+```bash
+cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+./build-release/reliefroute-server            # from the repository root; --port 8080 --root .
+```
+
+Then open <http://localhost:8080/>. The server loads the 4 samples, Milton and its 9 sensitivity variants (14 scenarios), serves `web/` at `/` and the REST API at `/api/...`; it listens on this computer only (127.0.0.1). Try it without the frontend:
+
+```bash
+curl "http://localhost:8080/api/run?scenario=motivating&methods=A1,A4"
+curl "http://localhost:8080/api/run?scenario=milton&methods=A1,A4,A5&supply=1:0"   # what-if: depot 1 empty
+```
+
+Every route, parameter and JSON response is documented in [`web/API.md`](web/API.md). Layers: `ApiServer` (cpp-httplib, static files, CORS) → `ApiController` (routes and checks, unit tested without a socket) → `AllocationService` (the one entry point that runs, times, validates and measures methods) → the allocators. `ScenarioRepository` holds the scenarios (thread-safe); `JsonMapper` converts to and from JSON.
 
 ## Run
 
@@ -192,7 +211,9 @@ One test executable (`unit-tests`) runs every test file in [`tests/`](tests/) wi
 | Allocator factory | Complete | `AllocatorFactory`: every method created by id |
 | Comparison experiments | Complete (A1–A5) | `InstanceGenerator`, `ExperimentRunner`, `reliefroute-experiments` (synthetic grid and folders) |
 | Real-data case study | Complete | Hurricane Milton DR-4834, 51 counties, 9-scenario sensitivity set; straight-line travel times |
-| REST server and web map | Planned | after the C++ engine is complete |
+| Allocation service | Complete | `AllocationService`: one entry point that runs, times, validates and measures methods; supply what-if; grid averages; 6 unit tests |
+| REST server | Complete (roads pending) | `reliefroute-server`: every route of `web/API.md`; `ApiController`, `JsonMapper`, `ScenarioRepository`, `ApiServer`; 14 unit tests without a socket; road closures and road-based editor links wait for the road network |
+| Web frontend | In progress | `web/`: map, run panel, dashboard, road closures, editor, experiments page |
 
 ## Known limitations
 
@@ -202,7 +223,7 @@ One test executable (`unit-tests`) runs every test file in [`tests/`](tests/) wi
 - **A1 tries depots in ID order.** Without travel times, each site's depots are tried lowest ID first; in iteration 4 the order becomes nearest depot first.
 - **Coordinates are used only for straight-line distance so far.** `lat` and `lon` set the case-study links (haversine) and place sites and depots on the map; road routing is in progress.
 - **A2 looks up sites and depots by linear scan**, which is O(n) per link. That is fine for these sizes. A1 already uses sort once + binary search, and A2 will share that in iteration 4.
-- **No server or web interface yet.** The menu, one-shot mode and `reliefroute-experiments` batch mode are the interfaces.
+- **Edited scenarios live in memory.** `POST /api/scenarios` keeps them until the server restarts; nothing is written to disk.
 
 ## Repository layout
 
@@ -220,6 +241,8 @@ One test executable (`unit-tests`) runs every test file in [`tests/`](tests/) wi
 | `third_party/` | Header-only libraries (httplib, json) | A |
 
 Every folder has its own README with a to-do list.
+
+**Third-party code** (unchanged, each with its license file next to it): [cpp-httplib](https://github.com/yhirose/cpp-httplib) v0.18.3 (`third_party/httplib/`, MIT) for HTTP, and [nlohmann/json](https://github.com/nlohmann/json) v3.11.3 (`third_party/nlohmann/`, MIT) for JSON. Neither contains any of the graded algorithms.
 
 ## Contributing
 

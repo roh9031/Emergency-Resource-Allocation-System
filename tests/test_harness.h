@@ -101,3 +101,7 @@ void runInstanceGeneratorTests();
 void runExperimentRunnerTests();
 void runBatchRunnerTests();
 void runMinCostFlowTests();
+void runAllocationServiceTests();
+void runScenarioRepositoryTests();
+void runJsonMapperTests();
+void runApiControllerTests();
