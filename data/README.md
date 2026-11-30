@@ -22,11 +22,11 @@
 | CDC/ATSDR Social Vulnerability Index 2022 (county) | Urgency weights |
 | Census Gazetteer counties file (2026) | County coordinates |
 | HIFLD hospitals (DataLumos archive) | Depot locations |
-| OpenStreetMap, downloaded with the Python library OSMnx | Road network and travel times (in progress) |
+| OpenStreetMap, downloaded with the Python library OSMnx | Road network and travel times |
 
 Exact URLs, versions, access dates, and licenses for every file are in `SOURCES.md`.
 
-**Road network (in progress):** the DIMACS 9th Challenge server was unreachable, so the road graph is built from OpenStreetMap with OSMnx (real speed limits and travel times) and exported in the **DIMACS `.gr`/`.co` format**; Dijkstra on it gives the travel times. Until it is ready, the case study uses straight-line travel time (`SOURCES.md` section 7). Map data © OpenStreetMap contributors.
+**Road network:** the DIMACS 9th Challenge server was unreachable, so the road graph is built from OpenStreetMap with OSMnx (major roads of peninsular Florida, OSM speeds) and exported in the **DIMACS `.gr`/`.co` format** as `case_study/milton/roads.gr` / `roads.co`: 55,156 nodes, 94,476 arcs (`SOURCES.md` section 5). Dijkstra on it gives the travel times. Map data © OpenStreetMap contributors (ODbL).
 
 ## Derived values (assumptions)
 
@@ -35,7 +35,8 @@ Case study (full table in `SOURCES.md` section 7):
 - Demand = ceil(population / 1,000): 1 kit per 1,000 residents, whole county affected.
 - Urgency = 1 + 9 × SVI overall percentile (`RPL_THEMES`), range 1-10; missing SVI gets the median.
 - Depot supply = round(ρ × total demand), split in proportion to hospital beds.
-- Travel time = straight-line (haversine) distance ÷ 50 km/h; a link exists if it is ≤ the deadline. To be replaced by OSMnx road travel times (whole seconds, at least 1).
+- Travel time in the files (`links.csv`) = straight-line (haversine) distance ÷ 50 km/h; a link exists if it is ≤ the deadline.
+- Travel time in the server = road time by Dijkstra on `roads.gr` (whole seconds, at least 1) + an access leg at 30 km/h from each county centre or hospital to its nearest road node. At 120 min this gives 714 links instead of the 405 straight-line ones, because major roads are faster than 50 km/h.
 
 ## Processed files (`processed/`)
 
@@ -48,10 +49,10 @@ Case study (full table in `SOURCES.md` section 7):
 
 ## Links (`links.csv`)
 
-Each scenario has `links.csv` with columns `depotId,siteId,capacity`: one row per depot → site connection that is allowed, and the most units it can carry. In `sample/` the links are hand-made; in `case_study/` a link exists when straight-line travel time ≤ the deadline. With the road network, the server builds links from Dijkstra travel times instead (travel time ≤ deadline), and road closures rebuild them.
+Each scenario has `links.csv` with columns `depotId,siteId,capacity`: one row per depot → site connection that is allowed, and the most units it can carry. In `sample/` the links are hand-made; in `case_study/` a link exists when straight-line travel time ≤ the deadline. For the Milton scenarios the server ignores `links.csv` and builds links from Dijkstra travel times instead (travel time ≤ deadline); road closures rebuild them.
 
 ## Scripts (`scripts/`, iteration 4)
 
 - `build_case_study.py` (done): joins FEMA + Census + SVI + Gazetteer on county FIPS, plus HIFLD hospitals → `sites.csv`, `depots.csv`, `links.csv`, `links_detail.csv` in `case_study/<name>/`, plus the sensitivity variants.
-- `build_road_network.py` (in progress): OSMnx download of major roads for the affected counties → `roads.gr`, `roads.co`.
+- `build_road_network.py` (done, needs `pip install osmnx`): OSMnx download of major roads around the affected counties → `roads.gr`, `roads.co`.
 - `plot_results.py` (planned): figures from the experiment CSVs.

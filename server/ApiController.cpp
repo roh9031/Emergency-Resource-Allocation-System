@@ -3,11 +3,15 @@
 #include <cmath>
 #include <cstddef>
 #include <exception>
+#include <memory>
 #include <stdexcept>
+#include <utility>
 
 #include <nlohmann/json.hpp>
 
 #include "JsonMapper.h"
+#include "algorithms/RoadLinkBuilder.h"
+#include "domain/RoadGraph.h"
 #include "io/CsvReader.h"
 
 namespace {
@@ -27,6 +31,8 @@ constexpr int kMaxSeeds = 10;
 // site-instances (e.g. 40 instances of 500 sites) is a few seconds
 constexpr long long kMaxGridSiteRuns = 20000;
 constexpr int kSitesPerDepot = 10;
+// Longest deadline a run or an edited scenario may ask for (one day)
+constexpr int kMaxDeadline = 1440;
 
 ApiController::Response reply(int status, const Json& body) {
     return {status, body.dump()};
@@ -184,14 +190,20 @@ ApiController::Response ApiController::roads(const std::string& name) const {
     const auto e = repo_.find(name);
     if (!e) return fail(404, "unknown scenario '" + name + "'");
     if (!e->hasRoads) return fail(404, "scenario '" + name + "' has no road network");
-    return fail(404, "road network not loaded yet");
+    return reply(200, JsonMapper::roads(*e->roads));
 }
 
 /* Pseudocode
    scenario must exist; methods = comma list (empty = all)
    supply "id:units,..." -> AllocationService::withSupply
-   closed / deadline only for scenarios with roads (400 otherwise)
-   report = service.run(data, methods); any invalid result -> 500 */
+   closed / deadline only for scenarios with roads (400 otherwise):
+       closed: copy the road graph, close each u-v (ids from /roads,
+           1-based; a road that does not exist -> 400), links =
+           linkBuilder.build(copy, deadline or the scenario's default)
+       deadline only: links = linkBuilder.build(deadline) from cached times
+   report = service.run(data, methods); any invalid result -> 500
+   Time: with closed, a copy O(n + E) and D Dijkstra runs; with deadline
+   only O(D S); plus the methods' cost */
 ApiController::Response ApiController::run(const Request& request) const {
     const std::string* name = param(request, "scenario");
     if (name == nullptr || name->empty()) throw BadRequest("missing parameter 'scenario'");
@@ -212,16 +224,34 @@ ApiController::Response ApiController::run(const Request& request) const {
     }
     if (const std::string* d = param(request, "deadline")) {
         overrides.deadline = toInt(*d, "deadline");
-        if (overrides.deadline < 1) throw BadRequest("deadline: must be >= 1 minute");
+        if (overrides.deadline < 1 || overrides.deadline > kMaxDeadline) {
+            throw BadRequest("deadline: must be from 1 to " + std::to_string(kMaxDeadline) +
+                             " minutes");
+        }
     }
     if (!e->hasRoads && (!overrides.closed.empty() || overrides.deadline > 0)) {
         throw BadRequest("scenario '" + *name +
                          "' has no road network, so 'closed' and 'deadline' do not apply");
     }
 
-    const LoadedData data = overrides.supply.empty()
-                                ? e->data
-                                : AllocationService::withSupply(e->data, overrides.supply);
+    LoadedData data = overrides.supply.empty()
+                          ? e->data
+                          : AllocationService::withSupply(e->data, overrides.supply);
+    const int deadline = overrides.deadline > 0 ? overrides.deadline : e->deadline;
+    if (!overrides.closed.empty()) {
+        RoadGraph roads = *e->roads;  // this request's copy; the shared one stays open
+        for (const auto& uv : overrides.closed) {
+            const int n = roads.numNodes();
+            if (uv.first < 1 || uv.first > n || uv.second < 1 || uv.second > n ||
+                roads.closeRoad(uv.first - 1, uv.second - 1) == 0) {
+                throw BadRequest("closed: there is no road " + std::to_string(uv.first) + "-" +
+                                 std::to_string(uv.second));
+            }
+        }
+        data.links = e->linkBuilder->build(roads, deadline);
+    } else if (overrides.deadline > 0) {
+        data.links = e->linkBuilder->build(deadline);  // open roads: cached times
+    }
     const AllocationService::RunReport report = service_.run(data, methods);
     for (const auto& r : report.results) {
         if (!r.metrics.valid) {
@@ -334,24 +364,36 @@ ApiController::Response ApiController::saveScenario(const Request& request) cons
     std::vector<std::string> problems;
     JsonMapper::EditedScenario edited = JsonMapper::parseScenario(body, problems);
 
-    bool baseHasRoads = false;
+    std::shared_ptr<const ScenarioRepository::Entry> base;
     if (!edited.base.empty()) {
-        const auto base = repo_.find(edited.base);
+        base = repo_.find(edited.base);
         if (!base) {
             problems.push_back("base: unknown scenario '" + edited.base + "'");
-        } else {
-            baseHasRoads = base->hasRoads;
         }
     }
-    if (!baseHasRoads && !edited.hasLinks) {
+    const bool roadBase = base && base->hasRoads;
+    if (!roadBase && !edited.hasLinks) {
         problems.push_back("links: required unless \"base\" is a scenario with roads");
+    }
+    if (edited.deadline > kMaxDeadline) {
+        problems.push_back("deadline: must be at most " + std::to_string(kMaxDeadline) +
+                           " minutes");
     }
     if (!problems.empty()) return fail(400, "invalid scenario", problems);
 
-    // Building links from roads arrives with the road network
-    if (baseHasRoads) {
-        return fail(400, "road-based links are not available yet; send \"links\"");
+    if (!roadBase) {
+        const std::string name = repo_.addCustom(edited.title, edited.data, 0);
+        return reply(201, JsonMapper::summary(*repo_.find(name)));
     }
-    const std::string name = repo_.addCustom(edited.title, edited.data, false, 0);
+    // Road base: snap the edited sites and depots onto its roads and build
+    // the links from travel time (any "links" sent are ignored, see API.md)
+    const int deadline = edited.deadline > 0 ? edited.deadline : base->deadline;
+    // shared_ptr from new, not make_shared: GCC 16 gives a false
+    // -Warray-bounds on make_shared's inlined destructor of this class
+    const std::shared_ptr<const RoadLinkBuilder> builder(
+        new RoadLinkBuilder(*base->roads, edited.data));
+    edited.data.links = builder->build(deadline);
+    const std::string name =
+        repo_.addCustom(edited.title, std::move(edited.data), deadline, base->roads, builder);
     return reply(201, JsonMapper::summary(*repo_.find(name)));
 }

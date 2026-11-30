@@ -220,6 +220,47 @@ JsonMapper::Json JsonMapper::run(const std::string& scenarioName, const LoadedDa
             {"best", {{"method", report.bestMethod}, {"weighted", report.bestWeighted}}}};
 }
 
+/* Pseudocode
+   for each node u, each arc u -> v:
+       twoWay = some arc v -> u exists
+       if twoWay and u > v: skip (listed from v)
+       if twoWay and an earlier arc u -> v was listed: skip (parallel arc)
+       emit {u+1, v+1, minutes, from, to[, oneWay]}
+   Time O(sum deg^2) space O(E) */
+JsonMapper::Json JsonMapper::roads(const RoadGraph& graph) {
+    Json list = Json::array();
+    for (int u = 0; u < graph.numNodes(); ++u) {
+        const std::vector<RoadArc>& out = graph.arcsFrom(u);
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            const int v = out[i].to;
+            bool twoWay = false;
+            for (const RoadArc& back : graph.arcsFrom(v)) {
+                if (back.to == u) {
+                    twoWay = true;
+                    break;
+                }
+            }
+            if (twoWay && u > v) continue;
+            bool repeat = false;
+            for (std::size_t j = 0; j < i; ++j) {
+                if (out[j].to == v) {
+                    repeat = true;
+                    break;
+                }
+            }
+            if (repeat) continue;
+            Json road = {{"u", u + 1},
+                         {"v", v + 1},
+                         {"minutes", out[i].seconds / 60.0},
+                         {"from", {graph.lat(u), graph.lon(u)}},
+                         {"to", {graph.lat(v), graph.lon(v)}}};
+            if (!twoWay) road["oneWay"] = true;
+            list.push_back(road);
+        }
+    }
+    return {{"roads", list}, {"nodes", graph.numNodes()}, {"count", list.size()}};
+}
+
 JsonMapper::Json JsonMapper::grid(const ExperimentRunner::Grid& g,
                                   const AllocationService::GridReport& r) {
     Json cells = Json::array();

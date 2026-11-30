@@ -1,6 +1,7 @@
 // Unit tests for ScenarioRepository (server/ScenarioRepository.h)
 // Loading from the repository root, unique names, custom-N naming
 #include <cstddef>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -53,8 +54,9 @@ void testAddRejectsDuplicates() {
 void testAddCustom() {
     ScenarioRepository repo;
     repo.add(entry("custom-1"));
-    const std::string first = repo.addCustom("Mine", LoadedData{}, false, 0);
-    const std::string second = repo.addCustom("", LoadedData{}, true, 90);
+    const std::string first = repo.addCustom("Mine", LoadedData{}, 0);
+    const std::string second =
+        repo.addCustom("", LoadedData{}, 90, std::make_shared<const RoadGraph>(1));
     CHECK_EQ(first, std::string("custom-2"));
     CHECK_EQ(second, std::string("custom-3"));
     const auto e = repo.find(second);

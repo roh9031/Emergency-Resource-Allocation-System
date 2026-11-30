@@ -49,12 +49,13 @@ server finds them at start-up and gives each a name:
 **Roads.** The Milton scenarios also have a road network
 (`data/case_study/milton/roads.gr` / `roads.co`, OpenStreetMap major roads).
 For a scenario with roads, the server snaps every site and depot to its nearest
-road node, runs Dijkstra from every depot, and creates a link when the road
-travel time is ≤ the deadline; this replaces `links.csv`. Closing a road
-removes it (both directions) and rebuilds the links for that run only.
-Scenarios without roads (the samples) use their `links.csv`.
-Until the road network is built, Milton also falls back to `links.csv`
-(`"hasRoads": false`).
+road node, runs Dijkstra from every depot, and creates a link when the travel
+time is ≤ the deadline; this replaces `links.csv`. Travel time = road time +
+the straight-line distance from the point to its snapped node at 30 km/h
+(local roads the major-road graph leaves out), at both ends. Closing a road
+closes it in both directions and rebuilds the links for that run only.
+Scenarios without roads (the samples) use their `links.csv`. If `roads.gr` /
+`roads.co` are missing, Milton falls back to `links.csv` (`"hasRoads": false`).
 
 ## Routes
 
@@ -134,7 +135,8 @@ Everything needed to draw the map.
 ### `GET /api/scenarios/{name}/roads`
 
 The road network for the map layer (404 if the scenario has no roads).
-Each two-way road appears once; `u` and `v` are the ids used to close it.
+Each two-way road appears once (from the smaller id); `u` and `v` are the
+node ids of `roads.gr` (1-based) and are the ids used to close it.
 
 ```json
 {
@@ -150,6 +152,12 @@ Each two-way road appears once; `u` and `v` are the ids used to close it.
 `from` / `to` are `[lat, lon]`. A road with one direction only (a one-way
 street) has `"oneWay": true`.
 
+- For Milton this is 85,393 roads (about 10 MB, 0.45 s): draw them with
+  Leaflet's canvas renderer (`preferCanvas: true`), not one SVG path each.
+- Florida's divided highways are two one-way carriageways (most of the
+  primary and trunk roads), so closing such a highway needs both: the two
+  roads lie side by side with opposite directions.
+
 ### `GET /api/run?scenario={name}&methods={ids}[&supply={overrides}]`
 
 Runs one or more methods on a scenario and returns everything for the map and
@@ -160,8 +168,8 @@ the comparison dashboard.
 | `scenario` | yes | `milton` | scenario name |
 | `methods` | no | `A1,A2,A5` | comma-separated ids; default: all available |
 | `supply` | no | `3:500,7:0` | **what-if**: replace depot supplies (`depotId:units`, units ≥ 0) for this run only |
-| `closed` | no | `1041-1042,77-80` | **what-if** (roads only): close these roads (`u-v` from `/roads`, both directions) for this run only |
-| `deadline` | no | `90` | roads only: minutes; links are rebuilt from road travel time ≤ this. Default: the scenario's deadline |
+| `closed` | no | `1041-1042,77-80` | **what-if** (roads only): close these roads (`u-v` from `/roads`, either order, both directions) for this run only; a pair that is not a road is a 400 |
+| `deadline` | no | `90` | roads only: whole minutes, 1 to 1440; links are rebuilt from travel time ≤ this. Default: the scenario's deadline |
 
 ```json
 {

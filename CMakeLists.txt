@@ -19,7 +19,7 @@ add_library(core STATIC
     core/domain/Params.cpp
     core/domain/RoadGraph.cpp
     # core/domain/Scenario.cpp
-    # core/domain/SpatialGrid.cpp
+    core/domain/SpatialGrid.cpp
     core/domain/Allocation.cpp
 
     # algorithms: all graded algorithms
@@ -28,7 +28,9 @@ add_library(core STATIC
     core/algorithms/LinkGreedyAllocator.cpp
     core/algorithms/LinkMinCostFlowAllocator.cpp
     core/algorithms/LinkLexicographicFlowAllocator.cpp
-    # core/algorithms/Dijkstra.cpp
+    core/algorithms/MinHeap.cpp
+    core/algorithms/Dijkstra.cpp
+    core/algorithms/RoadLinkBuilder.cpp
     # core/algorithms/GreedyAllocator.cpp
     # core/algorithms/FlowBasedAllocator.cpp
     # core/algorithms/EdmondsKarpAllocator.cpp
@@ -131,6 +133,10 @@ add_executable(unit-tests
     tests/test_api_controller.cpp
     tests/test_road_graph.cpp
     tests/test_dimacs_graph_reader.cpp
+    tests/test_min_heap.cpp
+    tests/test_dijkstra.cpp
+    tests/test_spatial_grid.cpp
+    tests/test_road_link_builder.cpp
 )
 target_link_libraries(unit-tests PRIVATE core cliui batch api)
 # Lets loader tests find data/sample/ no matter where ctest runs from

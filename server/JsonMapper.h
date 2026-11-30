@@ -11,6 +11,7 @@
 #include <nlohmann/json.hpp>
 
 #include "ScenarioRepository.h"
+#include "domain/RoadGraph.h"
 #include "evaluation/ExperimentRunner.h"
 #include "service/AllocationService.h"
 
@@ -52,6 +53,13 @@ public:
        supply override). Time O(k (K + n)) space the same */
     static Json run(const std::string& scenarioName, const LoadedData& data, bool hasRoads,
                     const Overrides& overrides, const AllocationService::RunReport& report);
+
+    /* /api/scenarios/{name}/roads: every road once. A two-way road (arcs
+       u -> v and v -> u) is listed from the smaller id; a one-way arc gets
+       "oneWay": true. Ids are 1-based as in roads.gr, so they can be sent
+       back in ?closed=u-v. Time O(sum of deg(v)^2) (each arc looks for its
+       reverse among the head's arcs; degrees are small on roads), space O(E) */
+    static Json roads(const RoadGraph& graph);
 
     // /api/experiments/grid response. Time O(cells) space O(cells)
     static Json grid(const ExperimentRunner::Grid& g, const AllocationService::GridReport& r);
