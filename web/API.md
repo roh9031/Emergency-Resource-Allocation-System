@@ -291,6 +291,10 @@ Runs a small synthetic grid live (the greedy-gap heat map).
 | `seeds` | `3` | 1-10 |
 
 Requests beyond the limits get 400, so one request cannot hang the server.
+Besides the per-parameter limits, the total work is capped: the sum of
+`sizes` × (number of scarcity × reach × critical values) × `seeds` must be
+≤ 20,000 (the default grid is 50 × 15 × 3 = 2,250; a 500-site instance takes
+about 130 ms for all five methods).
 
 ```json
 {
