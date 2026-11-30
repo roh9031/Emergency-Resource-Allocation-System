@@ -5,9 +5,11 @@
  capacity > 0 from a depot with supply > 0; unreachable sites get nothing
  whatever happens, so they must not force lambda down to 0
  Phase 2 (leftover): the stock, demand and link capacity still left after
- phase 1 are handed to a second method Uses A4 (urgency
- weighted min cost flow); until A4 is merged the default is A2 (max flow)
- and AllocatorFactory can pass any other AllocationStrategy
+ phase 1 are handed to a second method, by default A4 (urgency-weighted
+ min-cost flow), so the stock left after the fair share goes to the most
+ urgent sites it can reach; any other AllocationStrategy can be passed in
+ Phase 2 never moves a phase 1 shipment, so A5 can deliver fewer kits than
+ A2 when a fair phase 1 shipment blocks a route the maximum flow needs
 
  lambda is searched over its only possible break points the fractions k/d_j
  (k = 0..d_j) of each reachable site's demand: between two consecutive
@@ -26,7 +28,7 @@
 class MaxMinFairAllocator : public AllocationStrategy {
 public:
     /* leftover: the method that distributes what phase 1 leaves nullptr
-       (the default) means A2 max flow
+       (the default) means A4 min-cost flow
        Time O(1) space O(1) */
     explicit MaxMinFairAllocator(std::shared_ptr<const AllocationStrategy> leftover = nullptr);
 

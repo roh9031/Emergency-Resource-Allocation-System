@@ -1,6 +1,6 @@
 /* Unit tests for MaxMinFairAllocator (core/algorithms/MaxMinFairAllocator.h)
  Expected fill rates worked out by hand; random instances check the
- fairness guarantee against A1 and A2 */
+ fairness guarantee against A1, A2 and A4 */
 #include <memory>
 #include <random>
 #include <stdexcept>
@@ -9,6 +9,7 @@
 
 #include "algorithms/LinkGreedyAllocator.h"
 #include "algorithms/LinkMaxFlowAllocator.h"
+#include "algorithms/LinkMinCostFlowAllocator.h"
 #include "algorithms/MaxMinFairAllocator.h"
 #include "evaluation/AllocationValidator.h"
 #include "io/SampleLoader.h"
@@ -84,7 +85,7 @@ void testUnreachableSiteIgnored() {
 /* 4. Phase 1 vs phase 2: 12 kits; site 1 (demand 10, link 10), site 2
    (demand 10, link only 2). Site 2 can reach at most 2/10, so lambda = 1/5
    and phase 1 ships 2 + 2. With no leftover method that is all; with the
-   default (A2) the 8 kits left go to site 1, which then gets 10 */
+   default (A4) the 8 kits left go to site 1, which then gets 10 */
 void testLeftoverPhase() {
     LoadedData d;
     d.sites.emplace_back(1, "Wide road", 10, 1.0, 0.0, 0.0);
@@ -134,7 +135,7 @@ std::string sample(const std::string& name) {
     return std::string(RELIEFROUTE_SOURCE_DIR) + "/data/sample/" + name;
 }
 
-// 7. Valid on every sample; with A2 as leftover it still ships the maximum
+// 7. Valid on every sample and never more kits than the maximum flow (A2)
 void testSamplesValidAndMaximal() {
     for (const char* name : {"basic", "motivating", "invalid", "large"}) {
         const LoadedData d = SampleLoader().load(sample(name));
@@ -168,7 +169,8 @@ void testNeverLessFairThanA1OrA2() {
         const AllocationResult fair = MaxMinFairAllocator().allocate(d);
         CHECK(AllocationValidator().isValid(d, fair));
         for (const AllocationResult& other :
-             {LinkGreedyAllocator().allocate(d), LinkMaxFlowAllocator().allocate(d)}) {
+             {LinkGreedyAllocator().allocate(d), LinkMaxFlowAllocator().allocate(d),
+              LinkMinCostFlowAllocator().allocate(d)}) {
             // mu = smallest fill rate of `other` over reachable sites with demand > 0,
             // kept as the fraction got/need
             long long muGot = 1, muNeed = 1;
@@ -190,6 +192,44 @@ void testNeverLessFairThanA1OrA2() {
     }
 }
 
+double weighted(const AllocationResult& r, const LoadedData& d) {
+    double v = 0.0;
+    for (const auto& a : r.shipments()) {
+        for (const auto& s : d.sites) {
+            if (s.id() == a.siteId) v += a.units * s.urgency();
+        }
+    }
+    return v;
+}
+
+/* 9. The default leftover (A4) sends what is left to the most urgent site.
+   12 kits; sites 1 (urgency 1) and 2 (urgency 9) on wide links, site 3
+   (urgency 5) on a link of capacity 1, all demand 10. Site 3 caps lambda at
+   1/10, so phase 1 ships 1 + 1 + 1; the 9 kits left all go to site 2
+   (1 x 1 + 10 x 9 + 1 x 5 = 96). With A2 as leftover the value is never higher */
+void testLeftoverFollowsUrgency() {
+    LoadedData d;
+    d.sites.emplace_back(1, "Mild", 10, 1.0, 0.0, 0.0);
+    d.sites.emplace_back(2, "Urgent", 10, 9.0, 0.0, 0.0);
+    d.sites.emplace_back(3, "Narrow", 10, 5.0, 0.0, 0.0);
+    d.depots.emplace_back(1, "D", 12, 0.0, 0.0);
+    d.links.push_back({1, 1, 10});
+    d.links.push_back({1, 2, 10});
+    d.links.push_back({1, 3, 1});
+
+    const AllocationResult r = MaxMinFairAllocator().allocate(d);
+    CHECK_EQ(unitsTo(r, 1), 1LL);
+    CHECK_EQ(unitsTo(r, 2), 10LL);
+    CHECK_EQ(unitsTo(r, 3), 1LL);
+    CHECK(weighted(r, d) > 96.0 - 1e-9 && weighted(r, d) < 96.0 + 1e-9);
+    CHECK(AllocationValidator().isValid(d, r));
+
+    const AllocationResult withA2 =
+        MaxMinFairAllocator(std::make_shared<LinkMaxFlowAllocator>()).allocate(d);
+    CHECK_EQ(withA2.totalUnits(), 12LL);
+    CHECK(weighted(withA2, d) <= weighted(r, d) + 1e-9);
+}
+
 }  // namespace
 
 void runMaxMinFairTests() {
@@ -201,4 +241,5 @@ void runMaxMinFairTests() {
     RUN_TEST(testEmptyAndInvalid);
     RUN_TEST(testSamplesValidAndMaximal);
     RUN_TEST(testNeverLessFairThanA1OrA2);
+    RUN_TEST(testLeftoverFollowsUrgency);
 }

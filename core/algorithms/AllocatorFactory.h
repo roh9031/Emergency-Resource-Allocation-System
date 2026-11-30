@@ -1,8 +1,7 @@
 /* Creates allocation methods from their ids ("A1" to "A5") so the CLI the
  experiment runner and the tests never name a concrete class
- Only the methods that exist in this build are offered A3 and A4 (min-cost
- flow) are added here when they are merged at that point A5 should pass A4
- as its leftover method  */
+ A1 greedy, A2 max flow, A3 lexicographic flow, A4 min-cost flow (the exact
+ urgency-weighted optimum), A5 max-min fair (its leftover phase uses A4) */
 #pragma once
 
 #include <memory>

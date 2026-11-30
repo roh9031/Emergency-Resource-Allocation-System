@@ -8,10 +8,6 @@
 #include "algorithms/LinkMaxFlowAllocator.h"
 #include "algorithms/MaxMinFairAllocator.h"
 
-namespace {
-
-}  // namespace
-
 // Time O(1) space O(1)
 std::vector<std::string> AllocatorFactory::availableIds() {
     return {"A1", "A2", "A3", "A4", "A5"};
@@ -23,7 +19,7 @@ std::unique_ptr<AllocationStrategy> AllocatorFactory::create(const std::string& 
     if (id == "A2") return std::make_unique<LinkMaxFlowAllocator>();
     if (id == "A3") return std::make_unique<LinkLexicographicFlowAllocator>();
     if (id == "A4") return std::make_unique<LinkMinCostFlowAllocator>();
-    // A5's leftover phase uses A2 until A4 exists (see MaxMinFairAllocator.h)
+    // A5's leftover phase uses A4 by default (see MaxMinFairAllocator.h)
     if (id == "A5") return std::make_unique<MaxMinFairAllocator>();
     throw std::invalid_argument("AllocatorFactory: method '" + id +
                                 "' is not available in this build");

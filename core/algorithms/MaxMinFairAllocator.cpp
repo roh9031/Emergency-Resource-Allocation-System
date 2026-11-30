@@ -8,6 +8,7 @@
 #include "algorithms/BinarySearch.h"
 #include "algorithms/FlowNetwork.h"
 #include "algorithms/LinkMaxFlowAllocator.h"
+#include "algorithms/LinkMinCostFlowAllocator.h"
 #include "algorithms/MergeSort.h"
 
 namespace {
@@ -107,7 +108,7 @@ bool feasible(const LoadedData& data, const std::vector<int>& depotOf,
 // Time O(1) space O(1)
 MaxMinFairAllocator::MaxMinFairAllocator(std::shared_ptr<const AllocationStrategy> leftover)
     : leftover_(leftover ? std::move(leftover)
-                         : std::make_shared<const LinkMaxFlowAllocator>()) {}
+                         : std::make_shared<const LinkMinCostFlowAllocator>()) {}
 
 /* Pseudocode
    validate(data)                                   (same checks as A2)
