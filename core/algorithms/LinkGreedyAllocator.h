@@ -1,6 +1,6 @@
-/* A1 for the iteration 3 prototype: urgency-first greedy over the allowed links
- Input is the LoadedData from SampleLoader, like LinkMaxFlowAllocator (A2).
- In iteration 4 GreedyAllocator gets its links from travel time <= deadline
+/* A1: urgency-first greedy over the allowed links
+ Input is the LoadedData from SampleLoader (links.csv) or with road links from
+ RoadLinkBuilder (travel time <= deadline), like LinkMaxFlowAllocator (A2),
  and implements AllocationStrategy
 
  Idea: serve the most urgent site first, as fully as its links allow (its

@@ -14,22 +14,21 @@ All algorithms and data types. This is the heart of the project and the part gra
 ## Conventions
 
 - Naming: classes `PascalCase`, methods `camelCase`, private members end in `_`.
-- Inside algorithms, depots are indexed `0..m-1` and sites `0..n-1` in the order `Scenario` stores them. Real IDs from the CSV files only appear in results.
-- Units: travel time in minutes (`double`), quantities in kits (`int`). An unreachable pair has travel time `std::numeric_limits<double>::infinity()`.
+- Inside algorithms, depots are indexed `0..m-1` and sites `0..n-1` in the order `LoadedData` stores them. Real IDs from the CSV files only appear in results. Road nodes are `0..n-1` inside the program and 1-based in the DIMACS files.
+- Units: travel time in minutes (`double`; road arcs are whole seconds), quantities in kits (`int`). An unreachable pair has travel time `std::numeric_limits<double>::infinity()`.
 - Flow costs are integers (`long long`). A `double` that becomes a cost is multiplied by `kCostScale` (`algorithms/CostScale.h`) and rounded with `std::llround`.
 
 ## Layout
 
 | Folder | Responsibility | Classes | Owner |
 |--------|----------------|---------|-------|
-| `domain/` | Problem data with enforced invariants | `Site`, `Depot`, `Params`, `RoadGraph`, `Scenario` | Catalina |
-| | | `SpatialGrid`, `Allocation`, `AllocationResult` | Rohini |
-| `algorithms/` | All graded algorithms | `MergeSort` (+ `UrgencyOrder`), `GreedyAllocator` (A1), `LexicographicFlowAllocator` (A3), `MinCostFlowAllocator` (A4), `FlowNetwork::bellmanFord` / `augment` | Catalina |
-| | | `BinarySearch`, `Dijkstra`, `FlowNetwork` (residual graph, `maxFlow`), `AllocationStrategy`, `FlowBasedAllocator`, `EdmondsKarpAllocator` (A2), `MaxMinFairAllocator` (A5), `AllocatorFactory`, `CostScale` | Rohini |
-| `evaluation/` | Checking, measuring, experiments | `Metrics`, `MetricsCalculator` | Catalina |
-| | | `AllocationValidator`, `BruteForceSolver`, `InstanceGenerator`, `ExperimentRunner`, `Timer` | Rohini |
-| `io/` | Files in and out, with validation | `CsvReader`, `DimacsGraphReader`, `ScenarioLoader`, `ResultWriter` | Catalina |
-| `service/` | Facade used by the CLI, the server and the tests | `AllocationService` | Rohini |
+| `domain/` | Problem data with enforced invariants | `Site`, `Depot`, `Params`, `RoadGraph` | Catalina |
+| | | `Allocation` / `AllocationResult`, `SpatialGrid` | Rohini |
+| `algorithms/` | All graded algorithms | `MergeSort` (+ `UrgencyOrder`), `LinkGreedyAllocator` (A1), `LinkLexicographicFlowAllocator` (A3), `LinkMinCostFlowAllocator` (A4, Bellman–Ford successive shortest paths) | Catalina |
+| | | `BinarySearch`, `FlowNetwork` (residual graph, Edmonds–Karp `maxFlow`), `LinkMaxFlowAllocator` (A2), `MaxMinFairAllocator` (A5), `AllocationStrategy`, `AllocatorFactory`, `CostScale`, `MinHeap`, `Dijkstra`, `RoadLinkBuilder` | Rohini |
+| `evaluation/` | Checking, measuring, experiments | `AllocationValidator`, `BruteForceSolver`, `InstanceGenerator`, `ExperimentRunner`, `Timer` | Rohini |
+| `io/` | Files in and out, with validation | `CsvReader`, `SampleLoader` (`LoadedData`), `DimacsGraphReader` | Catalina |
+| `service/` | Facade used by the server and the tests | `AllocationService` | Rohini |
 
 ## Tie-breaking
 

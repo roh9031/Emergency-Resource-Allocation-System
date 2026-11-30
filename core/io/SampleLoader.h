@@ -1,10 +1,10 @@
-/* Iteration 3 prototype loader
+/* Scenario loader
  Reads <folder>/sites.csv, depots.csv and links.csv into validated Site and
  Depot objects plus the allowed depot->site links. A bad line is reported as
  "<file>:<line>: <message>" and skipped, never a crash. For a duplicate id
  the FIRST occurrence is kept. A link is kept only if both its depot and its
- site were loaded In iteration 4 ScenarioLoader replaces this class and
- links come from travel time <= deadline instead of links.csv */
+ site were loaded. For a scenario with a road network the server replaces
+ the links with RoadLinkBuilder's (travel time <= deadline) */
 #pragma once
 
 #include <string>

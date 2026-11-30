@@ -106,12 +106,12 @@ Run from the repository root, so the default sample folder is found.
 |--------|--------------|
 | 1. Load a sample folder | asks for a folder; Enter loads `data/sample/basic` |
 | 2. Show load problems | every skipped line as `<file>:<line>: <message>` |
-| 3. Run allocation | asks for a method: 1. A1 greedy, 2. A2 max flow (each prints the shipment table and per-site fill rates), or 3. Compare A1 vs A2 (kits delivered, urgency-weighted value and runtime per method) |
+| 3. Run allocation | asks for a method: 1. A1 greedy, 2. A2 max flow, 3. A3 lexicographic flow, 4. A4 min-cost flow, 5. A5 max-min fair (each prints the shipment table and per-site fill rates), or 6. Compare all (kits delivered, urgency-weighted value and runtime per method) |
 | 4. Exit | |
 
 Bad input (letters, decimals, numbers out of range) is asked again, both in the menu and at the method prompt. A missing folder prints an error and the menu continues.
 
-**One shot:** load a folder, list its problems, run both methods, print both tables and the comparison, exit:
+**One shot:** load a folder, list its problems, run every menu method, print each table and the comparison, exit:
 
 ```bash
 ./build/reliefroute-cli data/sample/motivating
@@ -132,10 +132,13 @@ Depot A (1)  ->  Site Y (2)        1
 Depot B (2)  ->  Site X (1)        1
 ...
 Comparison
-Method                       Kits   Weighted value   Runtime (ms)
------------------------------------------------------------------
-A1 greedy (urgency first)       1            10.00          0.015
-A2 max flow                     2            19.00          0.015
+Method                                            Kits   Weighted value   Runtime (ms)
+--------------------------------------------------------------------------------------
+A1 greedy (urgency first)                            1            10.00          0.015
+A2 max flow                                          2            19.00          0.023
+A3 lexicographic flow (max kits, then urgency)       2            19.00          0.203
+A4 min-cost flow (max urgency value)                 2            19.00          0.014
+A5 max-min fair (equal fill first, then A4)          2            19.00          0.056
 ```
 
 Greedy serves the most urgent site X first from depot A, so Y (reachable only from A) gets nothing and only 1 kit is delivered. Max flow finds the allocation that delivers both. Runtimes vary from run to run.
@@ -232,7 +235,7 @@ One test executable (`unit-tests`) runs every test file in [`tests/`](tests/) wi
 | Residual flow network + Edmonds–Karp | Complete | `FlowNetwork::maxFlow`, 21 unit tests |
 | A2 allocation (core operation) | Complete | `LinkMaxFlowAllocator`: 18 / 2 / 17 / 3990 on the four samples |
 | Results and timing | Complete | `AllocationResult`, `Timer` |
-| Command-line menu | Complete | `cli/`: menu with method choice and A1 vs A2 comparison, one-shot mode, table and fill-rate summary |
+| Command-line menu | Complete | `cli/`: menu with A1–A5 and a compare-all option, one-shot mode, table and fill-rate summary |
 | Binary search | Complete | `BinarySearch` template, used by the greedy allocator |
 | Merge sort | Complete | `MergeSort` template (stable) and `UrgencyOrder`, 7 unit tests |
 | A1 greedy (second approach) | Complete | `LinkGreedyAllocator`: each site's depots nearest first by travel time (lowest id on ties, so id order on `links.csv`); unit tests, in the menu |
@@ -262,18 +265,19 @@ One test executable (`unit-tests`) runs every test file in [`tests/`](tests/) wi
 
 | Folder | What goes there | Owner |
 |--------|-----------------|-------|
-| `core/` | All algorithms and data types (pure C++, no I/O in algorithms) | A + B |
-| `server/` | C++ REST API over the core | A |
-| `cli/` | C++ menu and batch mode over the core | B |
-| `web/` | Browser frontend (display only, no algorithms) | B |
-| `tests/` | Unit, API, and consistency tests | both |
-| `data/` | Input data (raw downloads are not committed) | A |
-| `scripts/` | Data download and preprocessing (Python) | A |
-| `experiments/` | Experiment configs and results | B |
-| `docs/` | Proposal, API reference, design notes, report | both |
-| `third_party/` | Header-only libraries (httplib, json) | A |
+| `core/` | All algorithms and data types (pure C++, no I/O in algorithms) | both (per class in `core/README.md`) |
+| `server/` | C++ REST API over the core | Rohini |
+| `cli/` | C++ menu (`reliefroute-cli`) and batch experiments (`reliefroute-experiments`) | Catalina (menu), Rohini (batch) |
+| `web/` | Browser frontend (display only, no algorithms) | Catalina |
+| `tests/` | Unit tests, one file per class, plus the API tests | both |
+| `data/` | Samples, the Milton case study and its road network (raw downloads are not committed) | Rohini |
+| `scripts/` | Data preparation, road network download, figures (Python) | Rohini |
+| `experiments/` | Experiment design and raw results | Rohini |
+| `docs/` | Proposal and report figures | both |
+| `third_party/` | Header-only libraries (httplib, json) | Rohini |
+| `references/` | Citations of the papers we used (not the PDFs) | both |
 
-Every folder has its own README with a to-do list.
+Every folder has its own README.
 
 **Third-party code** (unchanged, each with its license file next to it): [cpp-httplib](https://github.com/yhirose/cpp-httplib) v0.18.3 (`third_party/httplib/`, MIT) for HTTP, and [nlohmann/json](https://github.com/nlohmann/json) v3.11.3 (`third_party/nlohmann/`, MIT) for JSON. Neither contains any of the graded algorithms.
 

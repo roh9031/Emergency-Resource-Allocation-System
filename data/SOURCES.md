@@ -3,7 +3,9 @@
 Every external dataset used by ReliefRoute, with enough detail to download it
 again and cite. Raw downloads live in `data/raw/` and are
 **not committed** (see `data/README.md`); cleaned files produced by `scripts/`
-go in `data/processed/`. Fields marked TODO still need to be filled in.
+go in `data/processed/`. The files the app needs (`data/sample/`,
+`data/case_study/`) are committed, so nothing has to be downloaded to build,
+test or run it.
 
 ---
 
@@ -15,8 +17,8 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
 - **File(s) downloaded:** the full CSV of Disaster Declarations Summaries v2 (70,599 records). File name: `DisasterDeclarationsSummaries.csv`
 - **Version / vintage:** v2; last data refresh 11-10-2026 (as shown on the page)
 - **Date accessed:** 11/09/2026
-- **License / terms:** OpenFEMA Terms and Conditions page (TODO: URL and summary)
-- **Citation for the report:** TODO: copy the citation format from the OpenFEMA Terms and Conditions page
+- **License / terms:** OpenFEMA Terms and Conditions (https://www.fema.gov/about/openfema/terms-conditions): free to use; a product must not suggest that FEMA endorses it, and must state that FEMA cannot vouch for data or analyses derived after retrieval.
+- **Citation for the report:** FEMA. OpenFEMA Dataset: Disaster Declarations Summaries - v2. Retrieved from https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2 on 11/09/2026. This product uses the FEMA OpenFEMA API, but is not endorsed by FEMA. The Federal Government or FEMA cannot vouch for the data or analyses derived from these data after the data have been retrieved from the Agency's website(s).
 - **Notes:**
   - Used for: affected counties (sites).
   - Columns used by `scripts/build_case_study.py`: `disasterNumber`, `declarationType`, `fipsStateCode`, `fipsCountyCode` (to select counties); `state`, `incidentType`, `declarationTitle`, `declarationDate` (to choose the disaster).
@@ -30,7 +32,7 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
 
 ## 2. U.S. Census Bureau county population estimates
 
-- **Title:** TODO
+- **Title:** County Population Totals and Components of Change: 2020-2025 (`CO-EST2025-ALLDATA`)
 - **Publisher:** U.S. Census Bureau
 - **Page URL:** https://www.census.gov/data/tables/time-series/demo/popest/2020s-counties-total.html
 - **File(s) downloaded:**
@@ -38,18 +40,18 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
   - `CO-EST2025-ALLDATA.pdf` (file layout)
 - **Version / vintage:** "Vintage 2025, released March 2026."
 - **Date accessed:** 11/09/2026
-- **License / terms:** TODO
-- **Citation for the report:** TODO
+- **License / terms:** U.S. federal government work, public domain (17 U.S.C. § 105); the Census Bureau asks to be credited as the source.
+- **Citation for the report:** U.S. Census Bureau, Population Division. County Population Totals and Components of Change: 2020-2025 (CO-EST2025-ALLDATA), Vintage 2025. Released March 2026. https://www.census.gov/data/tables/time-series/demo/popest/2020s-counties-total.html. Accessed 11/09/2026.
 - **Notes:**
   - Used for: demand. Case study rule: ceil(population / 1,000) kits, i.e. 1 kit per 1,000 residents and the whole county counted as affected (see section 7).
-  - Columns we'll use: `SUMLEV` (keep 050), `STATE`, `COUNTY`, `STNAME`, `CTYNAME`, `POPESTIMATE2025`.
-  - Known quirks: may need encoding latin-1.
+  - Columns used: `SUMLEV` (keep 050), `STATE`, `COUNTY`, `STNAME`, `CTYNAME`, `POPESTIMATE2025`.
+  - Known quirks: latin-1 encoding (accented county names).
 
 ---
 
 ## 3. CDC/ATSDR Social Vulnerability Index (SVI), county level
 
-- **Title:** TODO
+- **Title:** CDC/ATSDR Social Vulnerability Index 2022 Database, U.S. (counties)
 - **Publisher:** CDC/ATSDR
 - **Page URL:** atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html
 - **File(s) downloaded:**
@@ -57,8 +59,8 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
   - 2022 documentation PDF. File name: `SVI2022Documentation_ZCTA.pdf` (note: this is the ZCTA documentation; the county file uses the same `RPL_THEMES` definition, but the county documentation PDF should be downloaded for the column dictionary)
 - **Version / vintage:** 2022
 - **Date accessed:** 11/09/2026
-- **License / terms:** TODO
-- **Citation for the report:** TODO (the proposal cites Flanagan et al. 2011 [8] for the SVI method; the dataset itself still needs a citation)
+- **License / terms:** U.S. federal government work, public domain; CDC/ATSDR asks users to cite the database as below.
+- **Citation for the report:** Centers for Disease Control and Prevention/Agency for Toxic Substances and Disease Registry/Geospatial Research, Analysis, and Services Program. CDC/ATSDR Social Vulnerability Index 2022 Database U.S. https://www.atsdr.cdc.gov/place-health/php/svi/svi-data-documentation-download.html. Accessed 11/09/2026. (Method: Flanagan et al. 2011, the proposal's reference [8].)
 - **Notes:**
   - Used for: urgency weights.
   - Columns used: `STCNTY` (5-digit county FIPS) and `RPL_THEMES` (overall SVI percentile, 0-1; `-999` = missing).
@@ -78,7 +80,7 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
   - `metadata.xml`
 - **Version / vintage:** V1, distributed 2025-10-22
 - **Date accessed:** 11/09/2026
-- **License / terms:** TODO
+- **License / terms:** `metadata.xml` states "None (Public Use)" and "Public Domain Information" (HIFLD Open); the distributor assumes no liability for misuse.
 - **Citation for the report:**
   Oak Ridge National Laboratory, and United States Department of Homeland Security. HIFLD OPEN Hospitals. Ann Arbor, MI: Inter-university Consortium for Political and Social Research [distributor], 2025-10-22. https://doi.org/10.3886/E239108V1
 - **Notes:**
@@ -91,7 +93,7 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
     - `BEDS` uses `-999` as a placeholder for unknown; those hospitals are dropped.
     - `STATUS` is `OPEN` or `CLOSED`; closed hospitals are dropped.
     - Hosting has changed before, so download early.
-  - Fire/EMS stations (listed in `data/README.md`): TODO
+  - Fire/EMS stations were considered as extra depots but are not used: hospitals alone give one depot in 45 of the 51 counties.
 
 ---
 
@@ -125,11 +127,11 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
   - Inside the zip: `2026_Gaz_counties_national.txt` (confirmed; the script reads it straight from the zip)
 - **Version / vintage:** 2026
 - **Date accessed:** 11/09/2026
-- **License / terms:** TODO
-- **Citation for the report:** TODO
+- **License / terms:** U.S. federal government work, public domain (17 U.S.C. § 105).
+- **Citation for the report:** U.S. Census Bureau. 2026 National Counties Gazetteer File. https://www.census.gov/geographies/reference-files/2026/geo/gazetter-file.html. Accessed 11/09/2026.
 - **Notes:**
   - Used for: county latitude/longitude for sites.
-  - Columns we'll use: `GEOID` (5-digit county FIPS), `NAME`, `INTPTLAT`, `INTPTLONG`.
+  - Columns used: `GEOID` (5-digit county FIPS), `NAME`, `INTPTLAT`, `INTPTLONG`.
   - Known quirks:
     - Pipe-separated (`|`), not comma-separated (checked in the 2026 file).
     - Read `GEOID` as text so leading zeros survive.

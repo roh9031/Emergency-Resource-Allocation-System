@@ -6,9 +6,9 @@ Small scenarios committed to the repo and used in tests and demos. Each folder h
 |------|---------|
 | `sites.csv` | `id,name,demand,urgency,lat,lon` |
 | `depots.csv` | `id,name,supply,lat,lon` |
-| `links.csv` | `depotId,siteId,capacity`: the allowed depot → site connections (temporary, see `data/README.md`) |
+| `links.csv` | `depotId,siteId,capacity`: the allowed depot → site connections (the samples have no road network, see `data/README.md`) |
 
-Coordinates are placeholders; nothing uses them until travel times exist. Line numbers below count the header as line 1.
+Coordinates are made up; they only place the markers on the web map (the samples have no roads, so no allocation uses them). Line numbers below count the header as line 1.
 
 The expected maximum flows are test oracles. Each one follows from a cut argument: total flow can never exceed the capacity of the arcs leaving the source (total supply) or entering the sink (total demand), and the stated allocation shows the bound is reached.
 

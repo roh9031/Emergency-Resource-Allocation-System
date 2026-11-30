@@ -1,13 +1,12 @@
-/* Text menu for the iteration 3 prototype
+/* Text menu of reliefroute-cli
    1. Load a sample folder (default data/sample/basic)
    2. Show load problems
    3. Run allocation -> asks which method:
-        1. A1 greedy (urgency first)
-        2. A2 max flow
-        3. Compare A1 vs A2   (runs both, one summary line each)
+        1..k. one method each (main.cpp passes A1-A5)
+        k+1.  Compare all     (runs every method, one summary line each)
    4. Exit
  The methods are passed in, so MenuApp does not depend on which allocators
- exist (main.cpp builds the list; AllocationService replaces it in iteration 4).
+ exist (main.cpp builds the list).
  An empty list means "no allocator built in": option 3 says so instead of
  crashing. Every error (missing folder, allocator exception, bad choice) is
  printed and the menu continues */

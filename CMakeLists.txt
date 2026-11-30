@@ -10,7 +10,7 @@ if(MINGW)
     add_link_options(-static)
 endif()
 
-# core library: uncomment each .cpp as it is created. Header-only classes
+# core library. Header-only classes
 # (BinarySearch, MergeSort, AllocationStrategy, CostScale) need no entry
 add_library(core STATIC
     # domain: problem data with validated invariants
@@ -18,7 +18,6 @@ add_library(core STATIC
     core/domain/Depot.cpp
     core/domain/Params.cpp
     core/domain/RoadGraph.cpp
-    # core/domain/Scenario.cpp
     core/domain/SpatialGrid.cpp
     core/domain/Allocation.cpp
 
@@ -31,17 +30,11 @@ add_library(core STATIC
     core/algorithms/MinHeap.cpp
     core/algorithms/Dijkstra.cpp
     core/algorithms/RoadLinkBuilder.cpp
-    # core/algorithms/GreedyAllocator.cpp
-    # core/algorithms/FlowBasedAllocator.cpp
-    # core/algorithms/EdmondsKarpAllocator.cpp
-    # core/algorithms/MinCostFlowAllocator.cpp
-    # core/algorithms/LexicographicFlowAllocator.cpp
     core/algorithms/MaxMinFairAllocator.cpp
     core/algorithms/AllocatorFactory.cpp
 
     # evaluation: checking, measuring, experiments
     core/evaluation/AllocationValidator.cpp
-    # core/evaluation/MetricsCalculator.cpp
     core/evaluation/BruteForceSolver.cpp
     core/evaluation/InstanceGenerator.cpp
     core/evaluation/ExperimentRunner.cpp
@@ -51,10 +44,8 @@ add_library(core STATIC
     core/io/CsvReader.cpp
     core/io/SampleLoader.cpp
     core/io/DimacsGraphReader.cpp
-    # core/io/ScenarioLoader.cpp
-    # core/io/ResultWriter.cpp
 
-    # service: single entry point for the CLI, the server and the tests
+    # service: single entry point for the server and the tests
     core/service/AllocationService.cpp
 )
 target_include_directories(core PUBLIC core)
