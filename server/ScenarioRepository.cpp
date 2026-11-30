@@ -107,6 +107,11 @@ std::string ScenarioRepository::addCustom(const std::string& title, LoadedData d
                                           int deadline, std::shared_ptr<const RoadGraph> roads,
                                           std::shared_ptr<const RoadLinkBuilder> linkBuilder) {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (customCount_ >= kMaxCustom) {
+        throw std::invalid_argument("at most " + std::to_string(kMaxCustom) +
+                                    " saved scenarios; they are cleared when the server restarts");
+    }
+    ++customCount_;
     std::string name;
     do {
         name = "custom-" + std::to_string(nextCustom_++);

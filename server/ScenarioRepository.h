@@ -20,6 +20,9 @@
 
 class ScenarioRepository {
 public:
+    // Saved scenarios live in memory, so a public server caps them
+    static constexpr int kMaxCustom = 100;
+
     struct Entry {
         std::string name;    // used in URLs: "basic", "milton", "custom-1", ...
         std::string title;   // shown in the scenario picker
@@ -49,7 +52,8 @@ public:
 
     /* Stores an edited scenario under the next free "custom-N" name and
        returns that name; roads and linkBuilder are null for a links-only
-       scenario (hasRoads = roads != nullptr). Time O(s) space O(1) extra */
+       scenario (hasRoads = roads != nullptr). Throws std::invalid_argument
+       once kMaxCustom scenarios were saved. Time O(s) space O(1) extra */
     std::string addCustom(const std::string& title, LoadedData data, int deadline,
                           std::shared_ptr<const RoadGraph> roads = nullptr,
                           std::shared_ptr<const RoadLinkBuilder> linkBuilder = nullptr);
@@ -67,4 +71,5 @@ private:
     mutable std::mutex mutex_;
     std::vector<std::shared_ptr<const Entry>> entries_;
     int nextCustom_ = 1;
+    int customCount_ = 0;
 };

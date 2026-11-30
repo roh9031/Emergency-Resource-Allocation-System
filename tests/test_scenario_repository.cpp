@@ -68,10 +68,21 @@ void testAddCustom() {
     }
 }
 
+// 4. A public server caps saved scenarios at kMaxCustom
+void testCustomCap() {
+    ScenarioRepository repo;
+    for (int i = 0; i < ScenarioRepository::kMaxCustom; ++i) {
+        repo.addCustom("", LoadedData{}, 0);
+    }
+    CHECK_THROWS(repo.addCustom("one too many", LoadedData{}, 0), std::invalid_argument);
+    CHECK_EQ(repo.all().size(), static_cast<std::size_t>(ScenarioRepository::kMaxCustom));
+}
+
 }  // namespace
 
 void runScenarioRepositoryTests() {
     RUN_TEST(testLoadFromRoot);
     RUN_TEST(testAddRejectsDuplicates);
     RUN_TEST(testAddCustom);
+    RUN_TEST(testCustomCap);
 }

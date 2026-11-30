@@ -24,11 +24,11 @@ The full proposal is in [`docs/proposal/`](docs/proposal/).
 
 Supporting algorithms (all written by us): merge sort, binary search, grid nearest-node search, BFS (Edmonds–Karp), Dijkstra, Bellman–Ford.
 
-## Current status (iteration 3 prototype)
+## Current status (iteration 4)
 
-The prototype runs end to end: **read three CSV files → validate them → allocate with A1 (urgency-first greedy), A2 (Edmonds–Karp maximum flow) or both → print the result**. Bad input lines are reported and skipped instead of crashing the program.
+All five methods (A1–A5) run on the samples, on synthetic grids and on the Hurricane Milton case study, every result is checked by `AllocationValidator`, and a **web app** (C++ REST server + browser map) runs them on real Florida road travel times with supply and road-closure what-ifs and a scenario editor. The command-line menu from iteration 3 still works: **read three CSV files → validate them → allocate → print the result**, with bad input lines reported and skipped instead of crashing the program.
 
-A2 is the core operation. The second approach, **A1 urgency-first greedy** (`LinkGreedyAllocator`, built on our own merge sort and binary search), runs over the same input, and the menu can compare the two side by side. On the samples they already show the trade-off the project studies:
+On the samples, A1 (urgency-first greedy, `LinkGreedyAllocator`, built on our own merge sort and binary search) and A2 (Edmonds–Karp maximum flow) already show the trade-off the project studies:
 
 | Sample | A1 kits delivered | A2 kits delivered | A1 urgency-weighted | A2 urgency-weighted |
 |--------|------------------:|------------------:|--------------------:|--------------------:|
@@ -39,7 +39,7 @@ A2 is the core operation. The second approach, **A1 urgency-first greedy** (`Lin
 
 Urgency-weighted delivery is the sum of kits × site urgency. A2 delivers the most kits but ignores urgency, so on `large/` greedy delivers 8 fewer kits but about 19% more urgency-weighted value.
 
-Until travel times exist (iteration 4), the allowed depot → site connections come from a third file, `links.csv`. See [`data/README.md`](data/README.md).
+The samples give the allowed depot → site connections in a third file, `links.csv`; the Milton scenarios in the web app build them from road travel times instead. See [`data/README.md`](data/README.md).
 
 ## Build
 
@@ -74,6 +74,19 @@ Then open <http://localhost:8080/>. The server loads the 4 samples, Milton and i
 curl "http://localhost:8080/api/run?scenario=motivating&methods=A1,A4"
 curl "http://localhost:8080/api/run?scenario=milton&methods=A1,A4,A5&supply=1:0"   # what-if: depot 1 empty
 ```
+
+In the browser: pick a scenario, run methods and see the shipments on the map (sites shaded by fill rate), compare A1–A5 on the Compare tab, change depot supplies or the deadline, show the roads and click one to close it, edit sites and depots and save a new scenario, and explore the Milton sensitivity table and a synthetic grid heat map on the Experiments tab (`web/README.md`).
+
+### Deploy (free, Docker)
+
+The `Dockerfile` builds the server, runs the unit tests (a failing test stops the build) and packs the server with `web/` and the scenario data:
+
+```bash
+docker build -t reliefroute .
+docker run -p 8080:8080 reliefroute     # then open http://localhost:8080/
+```
+
+On [Render](https://render.com) (free tier): New → Web Service → connect the GitHub repository → it detects the `Dockerfile` → Instance type Free → Create. Render sets `PORT`, which the server reads, and the container listens on `0.0.0.0` (`--host`). A free service sleeps after 15 minutes without traffic, so the first request after that takes about 30 s. Saved editor scenarios are capped at 100 and disappear on restart.
 
 Every route, parameter and JSON response is documented in [`web/API.md`](web/API.md). Layers: `ApiServer` (cpp-httplib, static files, CORS) → `ApiController` (routes and checks, unit tested without a socket) → `AllocationService` (the one entry point that runs, times, validates and measures methods) → the allocators. `ScenarioRepository` holds the scenarios (thread-safe); `JsonMapper` converts to and from JSON.
 
@@ -153,6 +166,20 @@ cmake --build build-release
 
 Columns: `scenario, method, seed, sites, depots, scarcity, reach, critical_share, demand, supply, delivered, weighted, gap, coverage, min_fill, sites_with_nothing, runtime_ms, valid`. `weighted` = Σ kits × site urgency; `gap` = (best weighted among the methods run on that instance − weighted) / best; with A4 in the run the best is the exact optimum, so `gap` is the optimality gap (A4's own gap is 0, up to about 1e-7 from rounding urgencies to integer costs); `min_fill` = smallest delivered/demand over sites that have at least one link.
 
+### Figures
+
+`python scripts/plot_results.py` (needs `pandas` and `matplotlib`) draws these from the grid CSV (30 seeds, Release), the Milton results and one `/api/experiments/grid` call for the runtimes (the commands are in the script's docstring):
+
+![A1 gap heat map](docs/figures/gap_heatmap.png)
+
+- **Greedy fails when sites have few depots.** A1's mean gap to the optimum is 1.5–3.7% when each site reaches 10% of the depots and at most 0.8% from 25% reach up; with every depot in reach it is 0. Scarcity matters much less than reach. A single instance can be far worse than the mean (the motivating sample loses 47%).
+
+![Milton sensitivity](docs/figures/milton_sensitivity.png)
+
+![Runtime vs size](docs/figures/runtime.png)
+
+- **Runtime:** at 500 sites A1 takes 1.6 ms, A2–A4 about 15 ms and A5 about 70 ms per instance (its binary search runs a max flow per step). All grow polynomially; nothing here is slow enough to matter for a county-level plan.
+
 ## Case study: Hurricane Milton (FEMA DR-4834)
 
 Real public data for Florida's 51 Milton counties, built by `scripts/build_case_study.py` into [`data/case_study/milton/`](data/case_study/milton/) (45 hospitals as depots, 21,881 kits of demand). **Assumptions** (full list and logged counts in [`data/SOURCES.md`](data/SOURCES.md) section 7):
@@ -183,7 +210,7 @@ Default scenario ρ = 0.5, deadline 120 min. Sensitivity set: ρ ∈ {0.3, 0.5, 
 - A5's guarantee is phase 1: every reachable county gets ⌊λ·demand⌋. Rounding down makes small counties' fill slightly below λ, and the leftover (A4) goes to urgent counties, so the min fill reported for A5 is the phase 1 floor unless the leftover happens to top it up.
 - With a 60-minute deadline, 3 counties have no hospital in range, so every method leaves them empty.
 
-**With road travel times** (server, `GET /api/run?scenario=milton`): at 120 min the roads give 714 links instead of 405, since major roads are faster than 50 km/h. Weighted A1 / A2 / **A4** / A5 = 90,681 / 79,829 / **91,043** / 82,247; A1 is 0.4% from the optimum; counties with nothing 19 / 15 / 23 / 0. A 45-minute deadline leaves 99 links and 9 counties out of reach. Closing 200 roads and rebuilding every link (45 Dijkstra runs) takes 0.26 s.
+**With road travel times** (server, `GET /api/run?scenario=milton`): at 120 min the roads give 714 links instead of 405, since major roads are faster than 50 km/h. Weighted A1 / A2 / **A4** / A5 = 90,542 / 79,829 / **91,043** / 82,247; A1 (nearest depot first) is 0.55% from the optimum; counties with nothing 23 / 15 / 23 / 0. Trying depots in id order instead gave A1 90,681 (0.4%): nearest-first lets a county use up its nearest hospital even when another county had no other one in range. A 45-minute deadline leaves 99 links and 9 counties out of reach. Closing 200 roads and rebuilding every link (45 Dijkstra runs) takes 0.26 s.
 
 ## Tests
 
@@ -206,17 +233,18 @@ One test executable (`unit-tests`) runs every test file in [`tests/`](tests/) wi
 | Command-line menu | Complete | `cli/`: menu with method choice and A1 vs A2 comparison, one-shot mode, table and fill-rate summary |
 | Binary search | Complete | `BinarySearch` template, used by the greedy allocator |
 | Merge sort | Complete | `MergeSort` template (stable) and `UrgencyOrder`, 7 unit tests |
-| A1 greedy (second approach) | Complete over `links.csv` | `LinkGreedyAllocator`, 9 unit tests, in the menu; remaining (iteration 4): depot order by travel time |
+| A1 greedy (second approach) | Complete | `LinkGreedyAllocator`: each site's depots nearest first by travel time (lowest id on ties, so id order on `links.csv`); unit tests, in the menu |
 | Road network and Dijkstra travel times | Complete | `scripts/build_road_network.py` (OSMnx → DIMACS, 55,156 nodes); `RoadGraph`, `DimacsGraphReader`; `Dijkstra` with our own `MinHeap` (checked against Bellman–Ford); `SpatialGrid` nearest node (checked against a full scan); `RoadLinkBuilder`: links when travel time ≤ deadline, road closures |
 | A5 max-min fair | Complete | `MaxMinFairAllocator`: exact binary search over fill rates k/dⱼ with max flow as the check, leftover by A4; 9 unit tests |
 | A3, A4 (min-cost flow, Bellman–Ford) | Complete | `LinkMinCostFlowAllocator` (A4, exact urgency optimum), `LinkLexicographicFlowAllocator` (A3); 13 unit tests incl. a brute-force oracle on 300 instances |
 | Allocation validator, brute-force checker | Complete | `AllocationValidator` checks every result; `BruteForceSolver` matches A2 on 300 random tiny instances |
 | Allocator factory | Complete | `AllocatorFactory`: every method created by id |
-| Comparison experiments | Complete (A1–A5) | `InstanceGenerator`, `ExperimentRunner`, `reliefroute-experiments` (synthetic grid and folders) |
+| Comparison experiments | Complete (A1–A5) | `InstanceGenerator`, `ExperimentRunner`, `reliefroute-experiments` (synthetic grid and folders); figures by `scripts/plot_results.py` in `docs/figures/` |
 | Real-data case study | Complete | Hurricane Milton DR-4834, 51 counties, 9-scenario sensitivity set (straight-line travel times); road travel times in the web app |
 | Allocation service | Complete | `AllocationService`: one entry point that runs, times, validates and measures methods; supply what-if; grid averages; 6 unit tests |
 | REST server | Complete | `reliefroute-server`: every route of `web/API.md` incl. the road layer, road closures, deadline and road-based editor links; `ApiController`, `JsonMapper`, `ScenarioRepository`, `ApiServer`; 15 unit tests without a socket |
-| Web frontend | In progress | `web/`: map, run panel, dashboard, road closures, editor, experiments page |
+| Web frontend | Complete | `web/` (`index.html`, `app.js`, `style.css`): map and run panel, supply and deadline what-ifs, road layer with click-to-close, comparison dashboard, scenario editor, experiments page |
+| Deployment | Ready | `Dockerfile` (builds, runs the tests, serves on `$PORT`); free hosting on Render, see "Deploy" above |
 
 ## Known limitations
 
@@ -224,7 +252,7 @@ One test executable (`unit-tests`) runs every test file in [`tests/`](tests/) wi
 - **Major roads only.** Minor roads are left out to keep the graph small, so each point reaches the network by a straight 30 km/h access leg. Florida's divided highways are two one-way carriageways in OpenStreetMap, so closing one means closing both.
 - **A3 and A4 coincide on link-only data.** Links carry no cost, so the urgency optimum is always a maximum flow; A3 would differ from A4 only with a cost on links (such as travel time).
 - **A5 never moves a fair shipment.** Its leftover phase (A4) works on what phase 1 leaves, so A5 can deliver fewer kits than A2 or A4 (e.g. 17,151 vs 17,712 on Milton ρ = 0.9, 60 min).
-- **A1 tries depots in ID order.** Without travel times, each site's depots are tried lowest ID first; in iteration 4 the order becomes nearest depot first.
+- **A1's nearest-first order is not always better.** With road times A1 tries each county's nearest hospital first; on Milton that is 0.15 points further from the optimum than id order, because a county can use up a hospital another county had no alternative to. On `links.csv` all times are 0, so A1 falls back to id order.
 - **A2 looks up sites and depots by linear scan**, which is O(n) per link. That is fine for these sizes. A1 already uses sort once + binary search, and A2 will share that in iteration 4.
 - **Edited scenarios live in memory.** `POST /api/scenarios` keeps them until the server restarts; nothing is written to disk.
 
