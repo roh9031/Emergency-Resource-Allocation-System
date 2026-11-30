@@ -105,3 +105,5 @@ void runAllocationServiceTests();
 void runScenarioRepositoryTests();
 void runJsonMapperTests();
 void runApiControllerTests();
+void runRoadGraphTests();
+void runDimacsGraphReaderTests();
