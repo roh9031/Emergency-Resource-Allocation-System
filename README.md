@@ -4,6 +4,8 @@
 
 > Course project for `Fundamentals Of Computer Engineering`. Team: `Rohini Bidnurmath`, `Catalina Buitano`.
 
+**Live demo:** <https://emergency-resource-allocation-system.onrender.com/> (free hosting: after 15 minutes without visitors it sleeps, so the first load can take about 30 s).
+
 **Intended users:** emergency planners who must split a limited supply of relief kits from several depots across affected sites, and who want to know when a simple, explainable rule (most urgent site first) is close enough to the best possible allocation.
 
 ## Research question
