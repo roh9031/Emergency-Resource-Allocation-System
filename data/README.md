@@ -11,7 +11,7 @@
 
 **Hurricane Milton, FEMA DR-4834 (Florida, declared 2024-10-11)**: 51 affected counties as sites, the largest usable general acute care hospital in each as a depot (45 depots). Built by `scripts/build_case_study.py` into `case_study/milton/` (ρ = 0.5, deadline 120 min) plus 9 variants in `case_study/milton/sensitivity/` (ρ ∈ {0.3, 0.5, 0.9} × deadline ∈ {60, 120, 240} min). Every rule, assumption and logged count is in `SOURCES.md` section 7. The main experiments still use synthetic scenarios from `InstanceGenerator`.
 
-`case_study/milton/sensitivity_results.csv` holds A1, A2 and A5 on all 9 variants (from `reliefroute-experiments --folders`).
+`case_study/milton/sensitivity_results.csv` holds A1 to A5 on all 9 variants (from `reliefroute-experiments --folders`).
 
 ## Sources (downloaded into `raw/`)
 
@@ -22,11 +22,11 @@
 | CDC/ATSDR Social Vulnerability Index 2022 (county) | Urgency weights |
 | Census Gazetteer counties file (2026) | County coordinates |
 | HIFLD hospitals (DataLumos archive) | Depot locations |
-| OpenStreetMap, downloaded with the Python library OSMnx | Road network and travel times |
+| OpenStreetMap, downloaded with the Python library OSMnx | Road network and travel times (in progress) |
 
 Exact URLs, versions, access dates, and licenses for every file are in `SOURCES.md`.
 
-**Road network:** the DIMACS 9th Challenge server was unreachable, so the road graph is built from OpenStreetMap with OSMnx (current roads, real speed limits and travel times) and exported in the **DIMACS `.gr`/`.co` format**. The C++ reader is the same either way. Map data © OpenStreetMap contributors.
+**Road network (in progress):** the DIMACS 9th Challenge server was unreachable, so the road graph is built from OpenStreetMap with OSMnx (real speed limits and travel times) and exported in the **DIMACS `.gr`/`.co` format**; Dijkstra on it gives the travel times. Until it is ready, the case study uses straight-line travel time (`SOURCES.md` section 7). Map data © OpenStreetMap contributors.
 
 ## Derived values (assumptions)
 
@@ -35,7 +35,7 @@ Case study (full table in `SOURCES.md` section 7):
 - Demand = ceil(population / 1,000): 1 kit per 1,000 residents, whole county affected.
 - Urgency = 1 + 9 × SVI overall percentile (`RPL_THEMES`), range 1-10; missing SVI gets the median.
 - Depot supply = round(ρ × total demand), split in proportion to hospital beds.
-- Travel time = straight-line (haversine) distance ÷ 50 km/h; a link exists if it is ≤ the deadline. Planned replacement: OSMnx road travel times (whole seconds, at least 1).
+- Travel time = straight-line (haversine) distance ÷ 50 km/h; a link exists if it is ≤ the deadline. To be replaced by OSMnx road travel times (whole seconds, at least 1).
 
 ## Processed files (`processed/`)
 
@@ -46,12 +46,12 @@ Case study (full table in `SOURCES.md` section 7):
 | `roads.gr` | DIMACS arcs `a u v w`, 1-based nodes, weight `w` = travel time in whole seconds (≥ 1) |
 | `roads.co` | DIMACS coordinates `v id lon lat`, integers with 6 implied decimals (longitude first) |
 
-## Links (`links.csv`, temporary)
+## Links (`links.csv`)
 
-Until travel times exist, each scenario also has `links.csv` with columns `depotId,siteId,capacity`: one row per depot → site connection that is allowed, and the most units it can carry. It is used by the iteration-3 prototype and the sample scenarios in `sample/`. In iteration 4, Dijkstra computes travel times on the road network, a link exists when travel time ≤ the deadline, and `links.csv` is no longer needed.
+Each scenario has `links.csv` with columns `depotId,siteId,capacity`: one row per depot → site connection that is allowed, and the most units it can carry. In `sample/` the links are hand-made; in `case_study/` a link exists when straight-line travel time ≤ the deadline. With the road network, the server builds links from Dijkstra travel times instead (travel time ≤ deadline), and road closures rebuild them.
 
 ## Scripts (`scripts/`, iteration 4)
 
 - `build_case_study.py` (done): joins FEMA + Census + SVI + Gazetteer on county FIPS, plus HIFLD hospitals → `sites.csv`, `depots.csv`, `links.csv`, `links_detail.csv` in `case_study/<name>/`, plus the sensitivity variants.
-- `build_road_network.py` (planned): OSMnx download for the affected counties → `roads.gr`, `roads.co`.
+- `build_road_network.py` (in progress): OSMnx download of major roads for the affected counties → `roads.gr`, `roads.co`.
 - `plot_results.py` (planned): figures from the experiment CSVs.

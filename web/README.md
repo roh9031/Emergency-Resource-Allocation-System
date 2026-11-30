@@ -8,6 +8,10 @@ Browser frontend. Served as static files by the C++ server.
 - **No algorithms in JavaScript.** The frontend only calls `/api/...` and displays results. This keeps all graded algorithm work in C++.
 - Libraries: Leaflet (map, OpenStreetMap tiles) and Chart.js (charts), loaded from a CDN.
 
+## API
+
+Every route, parameter and JSON response is specified in [`API.md`](API.md).
+
 ## Files to create
 
 - `index.html` — layout: map, side panel, dashboard tab
@@ -16,13 +20,15 @@ Browser frontend. Served as static files by the C++ server.
 
 ## Screens
 
-1. **Scenario map** — depots (squares, sized by supply), sites (circles, colored by urgency); click to inspect or edit; search by ID; toggle road closures.
-2. **Run panel** — choose method(s) and parameters; draw deliveries as lines; shade sites by fill rate.
-3. **Comparison dashboard** — metrics table and bar charts for A1–A5.
-4. **Experiments page** — launch a grid; greedy-gap heat map.
+1. **Scenario map** — depots (squares, sized by supply), sites (circles, colored by urgency); click to inspect; search by ID; draw the road network; click a road to close it (and again to reopen).
+2. **Scenario editor** — add, move and delete sites and depots on the map; edit demand, urgency and supply; save as a new scenario (`POST /api/scenarios`).
+3. **Run panel** — choose method(s) and deadline; what-if: change depot supplies and close roads, then re-run; draw deliveries as lines; shade sites by fill rate.
+4. **Comparison dashboard** — metrics table and bar charts for A1–A5.
+5. **Experiments page** — launch a grid; greedy-gap heat map.
 
 ## To do
 
-- [ ] Iteration 2: map loads a scenario and draws one allocation
-- [ ] Iteration 3: editor, comparison dashboard, road closures
-- [ ] Iteration 4: experiments page, polish, screenshots for README
+- [ ] Map loads a scenario and draws one allocation
+- [ ] Run panel with supply what-if, comparison dashboard
+- [ ] Road layer with click-to-close, scenario editor
+- [ ] Experiments page (Milton sensitivity table, grid heat map), screenshots for README

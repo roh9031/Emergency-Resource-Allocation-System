@@ -22,7 +22,7 @@ The full proposal is in [`docs/proposal/`](docs/proposal/).
 | A4 | Urgency-weighted min-cost flow | Exact optimum (main benchmark) |
 | A5 | Max-min fair allocation | Equity benchmark |
 
-Supporting algorithms (all written by us): merge sort, binary search, grid nearest-node search, BFS, Dijkstra, Bellman–Ford.
+Supporting algorithms (all written by us): merge sort, binary search, grid nearest-node search, BFS (Edmonds–Karp), Dijkstra, Bellman–Ford.
 
 ## Current status (iteration 3 prototype)
 
@@ -121,7 +121,7 @@ Four scenarios in [`data/sample/`](data/sample/), each with `sites.csv`, `depots
 
 ## Experiments
 
-`reliefroute-experiments` runs every available method (A1, A2, A5 so far) with no prompts, checks every result with `AllocationValidator`, and writes one CSV row per (instance, method). Build it in Release mode for timing:
+`reliefroute-experiments` runs every available method (A1 to A5) with no prompts, checks every result with `AllocationValidator`, and writes one CSV row per (instance, method). Build it in Release mode for timing:
 
 ```bash
 cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
@@ -132,7 +132,7 @@ cmake --build build-release
 ./build-release/reliefroute-experiments --folders out.csv data/case_study/milton
 ```
 
-Columns: `scenario, method, seed, sites, depots, scarcity, reach, critical_share, demand, supply, delivered, weighted, gap, coverage, min_fill, sites_with_nothing, runtime_ms, valid`. `weighted` = Σ kits × site urgency; `gap` = (best weighted among the methods run on that instance − weighted) / best, which becomes the optimality gap once A4 is included; `min_fill` = smallest delivered/demand over sites that have at least one link.
+Columns: `scenario, method, seed, sites, depots, scarcity, reach, critical_share, demand, supply, delivered, weighted, gap, coverage, min_fill, sites_with_nothing, runtime_ms, valid`. `weighted` = Σ kits × site urgency; `gap` = (best weighted among the methods run on that instance − weighted) / best; with A4 in the run the best is the exact optimum, so `gap` is the optimality gap (A4's own gap is 0, up to about 1e-7 from rounding urgencies to integer costs); `min_fill` = smallest delivered/demand over sites that have at least one link.
 
 ## Case study: Hurricane Milton (FEMA DR-4834)
 
@@ -140,23 +140,28 @@ Real public data for Florida's 51 Milton counties, built by `scripts/build_case_
 
 - demand = 1 kit per 1,000 residents (Census 2025); urgency = 1 + 9 × SVI percentile (1-10), median if missing;
 - depots = the largest open general acute care hospital with a known bed count in each county (psychiatric, rehabilitation, long-term care, military, children's and other types excluded); supply = ρ × total demand, split by beds;
-- travel time = straight-line distance ÷ 50 km/h; a link exists if it is ≤ the deadline (no road network yet).
+- travel time = straight-line distance ÷ 50 km/h; a link exists if it is ≤ the deadline. Road travel times (OpenStreetMap + Dijkstra) are in progress and will replace this.
 
-Default scenario ρ = 0.5, deadline 120 min. Sensitivity set: ρ ∈ {0.3, 0.5, 0.9} × deadline ∈ {60, 120, 240} min; results in `data/case_study/milton/sensitivity_results.csv` (all 27 allocations valid):
+Default scenario ρ = 0.5, deadline 120 min. Sensitivity set: ρ ∈ {0.3, 0.5, 0.9} × deadline ∈ {60, 120, 240} min; results in `data/case_study/milton/sensitivity_results.csv` (all 45 allocations valid). A4 is the exact optimum (bold); A3 gives the same allocation as A4 on every scenario (see below), so it is not listed:
 
-| ρ | Deadline | Weighted A1 / A2 / A5 | Min fill A1 / A2 / A5 | Counties with nothing A1 / A2 / A5 |
-|---|----------|-----------------------|-----------------------|------------------------------------|
-| 0.3 | 60 | **51,098** / 46,724 / 46,459 | 0 / 0 / 0.11 | 18 / 15 / 3 |
-| 0.3 | 120 | **55,049** / 46,820 / 47,366 | 0 / 0 / 0.11 | 24 / 22 / 0 |
-| 0.3 | 240 | **56,438** / 47,871 / 49,300 | 0 / 0 / 0.22 | 29 / 26 / 0 |
-| 0.5 | 60 | **80,812** / 77,216 / 76,509 | 0 / 0 / 0.19 | 12 / 11 / 3 |
-| 0.5 | 120 | **88,942** / 80,239 / 80,285 | 0 / 0 / 0.29 | 19 / 15 / 0 |
-| 0.5 | 240 | **92,166** / 80,266 / 82,181 | 0 / 0 / 0.44 | 20 / 15 / 0 |
-| 0.9 | 60 | 117,269 / **130,605** / 126,588 | 0 / 0 / 0.37 | 8 / 4 / 3 |
-| 0.9 | 120 | 142,167 / **144,181** / 141,142 | 0 / 0.44 / 0.57 | 5 / 0 / 0 |
-| 0.9 | 240 | **153,136** / 146,910 / 147,919 | 0 / 0 / 0.86 | 6 / 1 / 0 |
+| ρ | Deadline | Weighted A1 / A2 / **A4** / A5 | A1 gap to optimum | Min fill A1 / A2 / A4 / A5 | Counties with nothing A1 / A2 / A4 / A5 |
+|---|----------|--------------------------------|-------------------|----------------------------|-----------------------------------------|
+| 0.3 | 60 | 51,098 / 46,724 / **51,108** / 49,612 | 0.02% | 0 / 0 / 0 / 0.07 | 18 / 15 / 17 / 3 |
+| 0.3 | 120 | 55,049 / 46,820 / **55,310** / 50,965 | 0.5% | 0 / 0 / 0 / 0.14 | 24 / 22 / 28 / 0 |
+| 0.3 | 240 | 56,438 / 47,871 / **56,515** / 49,300 | 0.1% | 0 / 0 / 0 / 0.22 | 29 / 26 / 30 / 0 |
+| 0.5 | 60 | 80,812 / 77,216 / **81,397** / 79,423 | 0.7% | 0 / 0 / 0 / 0.19 | 12 / 11 / 12 / 3 |
+| 0.5 | 120 | 88,942 / 80,239 / **90,125** / 84,421 | 1.3% | 0 / 0 / 0 / 0.29 | 19 / 15 / 21 / 0 |
+| 0.5 | 240 | 92,166 / 80,266 / **92,773** / 82,181 | 0.7% | 0 / 0 / 0 / 0.44 | 20 / 15 / 24 / 0 |
+| 0.9 | 60 | 117,269 / 130,605 / **130,986** / 127,397 | **10.5%** | 0 / 0 / 0.11 / 0.37 | 8 / 4 / 3 / 3 |
+| 0.9 | 120 | 142,167 / 144,181 / **145,690** / 141,219 | 2.4% | 0 / 0.44 / 0 / 0.63 | 5 / 0 / 1 / 0 |
+| 0.9 | 240 | 153,136 / 146,910 / **155,619** / 147,919 | 1.6% | 0 / 0 / 0 / 0.86 | 6 / 1 / 8 / 0 |
 
-With scarce stock, greedy (A1) delivers the most urgency-weighted value but leaves the most counties with nothing; with ample stock and a short deadline it falls behind max flow (10% weighted, 2,216 kits). A5 never leaves a reachable county empty. With a 60-minute deadline, 3 counties have no hospital in range at all, so every method leaves them empty. The exact benchmark A4 is not in this table yet.
+- **Greedy is near-optimal when stock is scarce**: within 1.3% of the optimum for ρ ≤ 0.5. With ample stock and a short deadline it loses 10.5% (2,216 fewer kits than the optimum), because it fills urgent counties from depots that other counties needed.
+- **Max flow (A2) is never the right target**: it delivers as many kits as A4 but up to 15% less urgency-weighted value.
+- **The optimum is not fair**: A4 leaves up to 30 reachable counties with nothing. A5 leaves none, at a 2–13% cost in weighted value.
+- **A3 = A4 here**: with no travel-time cost on links, every augmenting path in A4 lowers the cost, so the urgency optimum is always also a maximum flow.
+- A5's guarantee is phase 1: every reachable county gets ⌊λ·demand⌋. Rounding down makes small counties' fill slightly below λ, and the leftover (A4) goes to urgent counties, so the min fill reported for A5 is the phase 1 floor unless the leftover happens to top it up.
+- With a 60-minute deadline, 3 counties have no hospital in range, so every method leaves them empty.
 
 ## Tests
 
@@ -180,21 +185,22 @@ One test executable (`unit-tests`) runs every test file in [`tests/`](tests/) wi
 | Binary search | Complete | `BinarySearch` template, used by the greedy allocator |
 | Merge sort | Complete | `MergeSort` template (stable) and `UrgencyOrder`, 7 unit tests |
 | A1 greedy (second approach) | Complete over `links.csv` | `LinkGreedyAllocator`, 9 unit tests, in the menu; remaining (iteration 4): depot order by travel time |
-| Road network and Dijkstra travel times | Planned (iteration 4) | replaces `links.csv`: a link exists when travel time ≤ deadline |
-| A5 max-min fair | Complete | `MaxMinFairAllocator`: exact binary search over fill rates k/dⱼ with max flow as the check, leftover by A2 until A4 exists; 8 unit tests |
-| A3, A4 (min-cost flow, Bellman–Ford) | Planned (iteration 4) | lexicographic flow and the exact urgency-weighted optimum |
+| Road network and Dijkstra travel times | In progress (iteration 4) | OpenStreetMap roads → DIMACS; `RoadGraph`, `DimacsGraphReader`, `Dijkstra`, `SpatialGrid`; links when road travel time ≤ deadline; road closures |
+| A5 max-min fair | Complete | `MaxMinFairAllocator`: exact binary search over fill rates k/dⱼ with max flow as the check, leftover by A4; 9 unit tests |
+| A3, A4 (min-cost flow, Bellman–Ford) | Complete | `LinkMinCostFlowAllocator` (A4, exact urgency optimum), `LinkLexicographicFlowAllocator` (A3); 13 unit tests incl. a brute-force oracle on 300 instances |
 | Allocation validator, brute-force checker | Complete | `AllocationValidator` checks every result; `BruteForceSolver` matches A2 on 300 random tiny instances |
 | Allocator factory | Complete | `AllocatorFactory`: every method created by id |
-| Comparison experiments | Complete (A1, A2, A5) | `InstanceGenerator`, `ExperimentRunner`, `reliefroute-experiments` (synthetic grid and folders) |
+| Comparison experiments | Complete (A1–A5) | `InstanceGenerator`, `ExperimentRunner`, `reliefroute-experiments` (synthetic grid and folders) |
 | Real-data case study | Complete | Hurricane Milton DR-4834, 51 counties, 9-scenario sensitivity set; straight-line travel times |
 | REST server and web map | Planned | after the C++ engine is complete |
 
 ## Known limitations
 
-- **Links are given, not computed from roads.** Sample links come from `links.csv`; the case study derives them from straight-line distance at 50 km/h. Road travel times (Dijkstra) are planned.
-- **No exact optimum yet.** A2 maximises the kits delivered but ignores urgency; A1 follows urgency but never undoes a shipment; A5 maximises the smallest fill rate. The urgency-weighted optimum (A4) is not merged yet, so experiment "gaps" are measured against the best of the methods run.
+- **Links are given, not computed from roads.** Sample links come from `links.csv`; the case study derives them from straight-line distance at 50 km/h, which underestimates real travel, especially across water. Road travel times (OpenStreetMap + Dijkstra) are in progress.
+- **A3 and A4 coincide on link-only data.** Links carry no cost, so the urgency optimum is always a maximum flow; A3 would differ from A4 only with a cost on links (such as travel time).
+- **A5 never moves a fair shipment.** Its leftover phase (A4) works on what phase 1 leaves, so A5 can deliver fewer kits than A2 or A4 (e.g. 17,151 vs 17,712 on Milton ρ = 0.9, 60 min).
 - **A1 tries depots in ID order.** Without travel times, each site's depots are tried lowest ID first; in iteration 4 the order becomes nearest depot first.
-- **Coordinates are not used yet.** `lat` and `lon` are read and stored for the road network later.
+- **Coordinates are used only for straight-line distance so far.** `lat` and `lon` set the case-study links (haversine) and place sites and depots on the map; road routing is in progress.
 - **A2 looks up sites and depots by linear scan**, which is O(n) per link. That is fine for these sizes. A1 already uses sort once + binary search, and A2 will share that in iteration 4.
 - **No server or web interface yet.** The menu, one-shot mode and `reliefroute-experiments` batch mode are the interfaces.
 
