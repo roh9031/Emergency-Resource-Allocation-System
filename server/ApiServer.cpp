@@ -19,6 +19,9 @@ ApiServer::ApiServer(const ApiController& controller, std::string webDir)
 
 bool ApiServer::listen(const std::string& host, int port) {
     httplib::Server server;
+    // An edited Milton scenario is about 15 KB; 2 MB leaves plenty of room
+    // and stops a huge body from filling memory on a public server
+    server.set_payload_max_length(2 * 1024 * 1024);
 
     auto forward = [this](const httplib::Request& req, httplib::Response& res) {
         ApiController::Request request;

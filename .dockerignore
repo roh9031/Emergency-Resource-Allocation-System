@@ -1,0 +1,11 @@
+# Keep the Docker build context small: no build output, raw downloads or git
+.git
+build
+build-*
+cmake-build-*
+data/raw
+data/processed
+docs
+experiments/results
+**/__pycache__
+.venv
