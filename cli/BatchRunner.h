@@ -3,6 +3,11 @@
        every available method over the default synthetic grid (scarcity x
        reach x critical share x size, seeds 1..seeds); prints mean gap,
        coverage and minimum fill rate per method and scarcity level
+   reliefroute-experiments --timing <out.csv> [repeats]
+       runtime vs size: sizes {50, 100, 200, 500, 1000}, one setting
+       (rho 0.5, reach 0.25, critical 0.3), 5 seeds, every method run
+       `repeats` times per instance (default 10) and the mean reported;
+       prints mean runtime and gap per (method, size)
    reliefroute-experiments --folders <out.csv> <folder> [<folder> ...]
        every available method on each scenario folder (sites.csv, depots.csv,
        links.csv), e.g. the real-data case study; prints one line per
@@ -26,6 +31,14 @@ public:
        reach {0.1, 0.25, 0.5, 1.0}, critical share {0.1, 0.3, 0.5}
        Time O(1) space O(1) */
     static ExperimentRunner::Grid defaultGrid(int seeds);
+
+    /* The --timing grid described above. Time O(1) space O(1) */
+    static ExperimentRunner::Grid timingGrid(int repeats);
+
+    /* Mean runtime, gap and coverage per (method, size), in first-seen
+       order. Time O(R G), G = number of groups; space O(G) */
+    static void writeTimingSummary(const std::vector<ExperimentRunner::Row>& rows,
+                                   std::ostream& out);
 
     /* Header line, then one comma-separated line per row
        Time O(R) space O(1), R = number of rows */

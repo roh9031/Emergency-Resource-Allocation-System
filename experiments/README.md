@@ -20,6 +20,7 @@ stored; `InstanceGenerator` regenerates them.
 
 ```bash
 ./build-release/reliefroute-experiments experiments/results/grid.csv 30
+./build-release/reliefroute-experiments --timing experiments/results/timing.csv 10
 ./build-release/reliefroute-experiments --folders out.csv data/case_study/milton
 python scripts/plot_results.py
 ```

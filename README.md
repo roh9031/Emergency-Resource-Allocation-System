@@ -165,6 +165,8 @@ cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
 cmake --build build-release
 # synthetic grid: sizes {50, 200} x scarcity {0.3..1.1} x reach {0.1..1} x critical share {0.1..0.5}, 30 seeds
 ./build-release/reliefroute-experiments experiments/results/grid.csv 30
+# runtime vs size: 50 to 1000 sites, 5 instances each, every method timed over 10 repeated runs (mean)
+./build-release/reliefroute-experiments --timing experiments/results/timing.csv 10
 # any scenario folders, e.g. the real-data case study
 ./build-release/reliefroute-experiments --folders out.csv data/case_study/milton
 ```

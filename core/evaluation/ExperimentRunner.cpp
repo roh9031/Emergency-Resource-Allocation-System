@@ -77,23 +77,32 @@ ExperimentRunner::Row ExperimentRunner::measure(const LoadedData& data,
 }
 
 /* Pseudocode
-   for each method: time allocate(data), row = measure(data, result)
+   for each method: time allocate(data) `repeats` times, runtime = total / repeats
+                    row = measure(data, last result)
    best = max weighted over these rows
    gap = (best - weighted) / best for each row (0 if best == 0)
    Time: the methods' costs + k measure() calls; space O(k) */
 std::vector<ExperimentRunner::Row> ExperimentRunner::runOnInstance(
     const std::string& scenario, const LoadedData& data,
-    const std::vector<std::unique_ptr<AllocationStrategy>>& methods) const {
+    const std::vector<std::unique_ptr<AllocationStrategy>>& methods, int repeats) const {
     if (methods.empty()) {
         throw std::invalid_argument("ExperimentRunner: no methods to run");
     }
+    if (repeats < 1) {
+        throw std::invalid_argument("ExperimentRunner: repeats must be >= 1");
+    }
     std::vector<Row> rows;
     for (const auto& method : methods) {
+        // One timer around all repeats: short runs are measured together,
+        // so steady_clock's resolution matters less
         Timer timer;
         timer.start();
         AllocationResult result = method->allocate(data);
+        for (int r = 1; r < repeats; ++r) {
+            result = method->allocate(data);
+        }
         timer.stop();
-        result.setRuntimeMs(timer.elapsedMs());
+        result.setRuntimeMs(timer.elapsedMs() / repeats);
 
         Row row = measure(data, result);
         row.scenario = scenario;
@@ -120,8 +129,9 @@ std::vector<ExperimentRunner::Row> ExperimentRunner::runOnInstance(
    Time and space as documented in the header */
 std::vector<ExperimentRunner::Row> ExperimentRunner::run(
     const Grid& grid, const std::vector<std::unique_ptr<AllocationStrategy>>& methods) const {
-    if (grid.seeds < 1 || grid.sitesPerDepot < 1) {
-        throw std::invalid_argument("ExperimentRunner: seeds and sitesPerDepot must be >= 1");
+    if (grid.seeds < 1 || grid.sitesPerDepot < 1 || grid.repeats < 1) {
+        throw std::invalid_argument(
+            "ExperimentRunner: seeds, sitesPerDepot and repeats must be >= 1");
     }
     if (methods.empty()) {
         throw std::invalid_argument("ExperimentRunner: no methods to run");
@@ -137,7 +147,7 @@ std::vector<ExperimentRunner::Row> ExperimentRunner::run(
                         const unsigned seed = static_cast<unsigned>(s);
                         const LoadedData data =
                             InstanceGenerator().generate({n, m, rho, reach, critical, seed});
-                        for (Row row : runOnInstance("synthetic", data, methods)) {
+                        for (Row row : runOnInstance("synthetic", data, methods, grid.repeats)) {
                             row.seed = seed;
                             row.scarcity = rho;
                             row.reach = reach;

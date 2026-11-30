@@ -33,6 +33,7 @@ public:
         std::vector<double> criticalShares;  // share of critical sites
         int seeds;                           // seeds 1..seeds per cell
         int sitesPerDepot;                   // depots = max(1, n / sitesPerDepot)
+        int repeats = 1;                     // timed runs per method, runtime = mean
     };
 
     struct Row {
@@ -56,8 +57,8 @@ public:
         bool valid;
     };
 
-    /* Throws std::invalid_argument if seeds < 1, sitesPerDepot < 1 or
-       methods is empty (generator errors propagate)
+    /* Throws std::invalid_argument if seeds < 1, sitesPerDepot < 1,
+       repeats < 1 or methods is empty (generator errors propagate)
        Rows are ordered by size, scarcity, reach, critical share, seed, then
        method in the given order
        Time: sum over the I = |sizes| |scarcities| |reaches| |shares| seeds
@@ -66,15 +67,19 @@ public:
     std::vector<Row> run(const Grid& grid,
                          const std::vector<std::unique_ptr<AllocationStrategy>>& methods) const;
 
-    /* Runs every method once on one given instance (e.g. a real-data folder)
+    /* Runs every method on one given instance (e.g. a real-data folder)
        and returns one row per method, labelled `scenario`, with gap filled in.
+       Each method runs `repeats` times on the same data and runtimeMs is the
+       mean (the metrics come from the last run; every run gives the same
+       allocation). Throws std::invalid_argument if repeats < 1.
        Grid fields (seed, scarcity, reach, critical share) are left at 0;
        sites and depots are the instance's counts
        Throws std::invalid_argument if methods is empty
        Time: the methods' costs + measure() per method; space O(k) rows */
     std::vector<Row> runOnInstance(
         const std::string& scenario, const LoadedData& data,
-        const std::vector<std::unique_ptr<AllocationStrategy>>& methods) const;
+        const std::vector<std::unique_ptr<AllocationStrategy>>& methods,
+        int repeats = 1) const;
 
     /* Metrics of one result on one instance (gap left at 0; run() fills it
        in once every method has run). Public so it can be tested directly

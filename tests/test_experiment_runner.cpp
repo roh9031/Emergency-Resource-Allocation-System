@@ -138,6 +138,28 @@ void testRunOnInstance() {
                  std::invalid_argument);
 }
 
+/* 7. Repeated timing: the same metrics as one run, a mean runtime >= 0,
+   repeats < 1 rejected (in runOnInstance and in a grid) */
+void testRepeats() {
+    const auto methods = AllocatorFactory::createAll();
+    const auto once = ExperimentRunner().runOnInstance("t", threeSites(), methods, 1);
+    const auto many = ExperimentRunner().runOnInstance("t", threeSites(), methods, 25);
+    CHECK_EQ(once.size(), many.size());
+    for (std::size_t i = 0; i < once.size() && i < many.size(); ++i) {
+        CHECK_EQ(many[i].delivered, once[i].delivered);
+        CHECK(near(many[i].weighted, once[i].weighted));
+        CHECK(many[i].runtimeMs >= 0.0);
+        CHECK(many[i].valid);
+    }
+    CHECK_THROWS(ExperimentRunner().runOnInstance("t", threeSites(), methods, 0),
+                 std::invalid_argument);
+    ExperimentRunner::Grid g{{10}, {0.5}, {0.5}, {0.3}, 1, 5};
+    g.repeats = 0;
+    CHECK_THROWS(ExperimentRunner().run(g, methods), std::invalid_argument);
+    g.repeats = 3;
+    CHECK_EQ(ExperimentRunner().run(g, methods).size(), methods.size());
+}
+
 }  // namespace
 
 void runExperimentRunnerTests() {
@@ -147,4 +169,5 @@ void runExperimentRunnerTests() {
     RUN_TEST(testRunRowsOrderAndGap);
     RUN_TEST(testRunRejectsBadInput);
     RUN_TEST(testRunOnInstance);
+    RUN_TEST(testRepeats);
 }

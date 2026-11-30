@@ -17,6 +17,53 @@ ExperimentRunner::Grid BatchRunner::defaultGrid(int seeds) {
             seeds, 10};
 }
 
+// Time O(1) space O(1)
+ExperimentRunner::Grid BatchRunner::timingGrid(int repeats) {
+    ExperimentRunner::Grid g{{50, 100, 200, 500, 1000}, {0.5}, {0.25}, {0.3}, 5, 10};
+    g.repeats = repeats;
+    return g;
+}
+
+/* Pseudocode
+   groups = []                      // (method, size) with sums, first-seen order
+   for each row: find its group by linear scan (few groups), add runtime, gap,
+                 coverage and count
+   print one line per group with the means
+   Time O(R G) space O(G) */
+void BatchRunner::writeTimingSummary(const std::vector<ExperimentRunner::Row>& rows,
+                                     std::ostream& out) {
+    struct Group {
+        std::string method;
+        int size;
+        double ms = 0.0, gap = 0.0, coverage = 0.0;
+        int count = 0;
+    };
+    std::vector<Group> groups;
+    for (const auto& r : rows) {
+        std::size_t g = 0;
+        while (g < groups.size() && !(groups[g].method == r.method && groups[g].size == r.sites)) {
+            ++g;
+        }
+        if (g == groups.size()) groups.push_back({r.method, r.sites});
+        groups[g].ms += r.runtimeMs;
+        groups[g].gap += r.gap;
+        groups[g].coverage += r.coverage;
+        ++groups[g].count;
+    }
+    out << "\nMean per method and size (runtime = mean of the repeated runs)\n"
+        << std::left << std::setw(8) << "Method" << std::right << std::setw(7) << "sites"
+        << std::setw(8) << "runs" << std::setw(14) << "runtime ms" << std::setw(10) << "gap"
+        << std::setw(11) << "coverage" << "\n"
+        << std::string(58, '-') << "\n";
+    for (const Group& g : groups) {
+        out << std::left << std::setw(8) << g.method << std::right << std::setw(7) << g.size
+            << std::setw(8) << g.count << std::fixed << std::setprecision(4) << std::setw(14)
+            << g.ms / g.count << std::setprecision(4) << std::setw(10) << g.gap / g.count
+            << std::setprecision(3) << std::setw(11) << g.coverage / g.count << "\n";
+    }
+    out.unsetf(std::ios::floatfield);
+}
+
 // Time O(R) space O(1)
 void BatchRunner::writeCsv(const std::vector<ExperimentRunner::Row>& rows, std::ostream& out) {
     out << "scenario,method,seed,sites,depots,scarcity,reach,critical_share,demand,supply,"
@@ -158,13 +205,48 @@ static int runFolders(int argc, char* argv[], std::ostream& out, std::ostream& e
     return reportInvalid(rows, err) == 0 ? 0 : 1;
 }
 
+// --timing <out.csv> [repeats]. Time: the experiment's cost; space O(R)
+static int runTiming(int argc, char* argv[], std::ostream& out, std::ostream& err) {
+    if (argc < 3 || argc > 4) {
+        err << "usage: reliefroute-experiments --timing <out.csv> [repeats]\n";
+        return 1;
+    }
+    int repeats = 10;
+    if (argc == 4) {
+        try {
+            std::size_t used = 0;
+            repeats = std::stoi(argv[3], &used);
+            if (used != std::string(argv[3]).size() || repeats < 1) throw 0;
+        } catch (...) {
+            err << "repeats must be a whole number >= 1, got '" << argv[3] << "'\n";
+            return 1;
+        }
+    }
+    std::ofstream file(argv[2]);
+    if (!file) {
+        err << "cannot write " << argv[2] << "\n";
+        return 1;
+    }
+    const auto methods = AllocatorFactory::createAll();
+    const auto rows = ExperimentRunner().run(BatchRunner::timingGrid(repeats), methods);
+    BatchRunner::writeCsv(rows, file);
+    out << "Wrote " << rows.size() << " rows (" << methods.size() << " methods, " << repeats
+        << " timed runs each) to " << argv[2] << "\n";
+    BatchRunner::writeTimingSummary(rows, out);
+    return reportInvalid(rows, err) == 0 ? 0 : 1;
+}
+
 // Time: the experiment's cost; space O(R)
 int BatchRunner::run(int argc, char* argv[], std::ostream& out, std::ostream& err) {
     if (argc >= 2 && std::string(argv[1]) == "--folders") {
         return runFolders(argc, argv, out, err);
     }
+    if (argc >= 2 && std::string(argv[1]) == "--timing") {
+        return runTiming(argc, argv, out, err);
+    }
     if (argc < 2 || argc > 3) {
         err << "usage: reliefroute-experiments <out.csv> [seeds]\n"
+               "       reliefroute-experiments --timing <out.csv> [repeats]\n"
                "       reliefroute-experiments --folders <out.csv> <folder> [<folder> ...]\n";
         return 1;
     }
