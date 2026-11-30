@@ -29,8 +29,6 @@ int smallest(int a, int b, int c) {
    byPair     = links sorted by (siteId, depotId)       (MergeSort)
    nearest    = byPair stably sorted by (siteId, travelMinutes)  (MergeSort):
                 each site's depots nearest first, equal times keep id order
-   nearest    = byPair stably sorted by (siteId, travelMinutes)  (MergeSort):
-                each site's depots nearest first, equal times keep id order
    validate: negative / duplicate ids (adjacent after sorting), negative capacity,
              unknown depot or site (BinarySearch miss), duplicate link,
              negative or NaN travel time
@@ -108,11 +106,6 @@ AllocationResult LinkGreedyAllocator::allocate(const LoadedData& data) const {
         if (k > 0 && byPair[k - 1].siteId == link.siteId &&
             byPair[k - 1].depotId == link.depotId) {
             throw std::invalid_argument("LinkGreedyAllocator: duplicate link" +
-                                        linkText(link));
-        }
-        // Written as !(t >= 0) so NaN is rejected as well
-        if (!(link.travelMinutes >= 0.0)) {
-            throw std::invalid_argument("LinkGreedyAllocator: negative or NaN travel time" +
                                         linkText(link));
         }
         // Written as !(t >= 0) so NaN is rejected as well

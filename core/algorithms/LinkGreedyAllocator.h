@@ -25,7 +25,6 @@ public:
          a negative or duplicate depot or site id, a negative link capacity,
          a link to an unknown depot or site, the same depot -> site link twice
          or a negative / NaN travel time
-         or a negative / NaN travel time
        Empty data gives an empty result
        m depots, n sites, L links
        Time O(n log n + m log m + L log L + L log m), space O(n + m + L) */
