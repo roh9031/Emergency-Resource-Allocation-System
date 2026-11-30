@@ -12,10 +12,11 @@
  nothing, so A1 delivers 1 kit where A2 (max flow) delivers 2 */
 #pragma once
 
+#include "algorithms/AllocationStrategy.h"
 #include "domain/Allocation.h"
 #include "io/SampleLoader.h"
 
-class LinkGreedyAllocator {
+class LinkGreedyAllocator : public AllocationStrategy {
 public:
     /* Returns one shipment per (depot, site) pair that carries kits, with REAL
        ids and methodId "A1". Runtime is not set here; the caller times the run
@@ -25,5 +26,8 @@ public:
        Empty data gives an empty result
        m depots, n sites, L links
        Time O(n log n + m log m + L log L + L log m), space O(n + m + L) */
-    AllocationResult allocate(const LoadedData& data) const;
+    AllocationResult allocate(const LoadedData& data) const override;
+
+    std::string id() const override { return "A1"; }
+    std::string name() const override { return "greedy (urgency first)"; }
 };

@@ -20,6 +20,7 @@ class LinkLexicographicFlowAllocator : public LinkMinCostFlowAllocator {
 public:
     // "A3"
     std::string id() const override;
+    std::string name() const override { return "lexicographic flow (max kits, then urgency)"; }
 
 protected:
     // A3: stop only when no augmenting path is left. Time O(1) space O(1)
