@@ -101,3 +101,5 @@ void runInstanceGeneratorTests();
 void runExperimentRunnerTests();
 void runBatchRunnerTests();
 void runMinCostFlowTests();
+void runRoadGraphTests();
+void runDimacsGraphReaderTests();

@@ -28,6 +28,8 @@ int main() {
     runExperimentRunnerTests();
     runBatchRunnerTests();
     runMinCostFlowTests();
+    runRoadGraphTests();
+    runDimacsGraphReaderTests();
 
     if (testing::failures == 0) {
         std::cout << "All tests passed.\n";

@@ -1,0 +1,6 @@
+c Coordinates for tiny.gr: v <id> <lon> <lat>, 6 implied decimals
+p aux sp co 4
+v 1 -82550000 35600000
+v 2 -82500000 35580000
+v 3 -82400000 35700000
+v 4 -82650000 35520000
