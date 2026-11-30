@@ -107,7 +107,7 @@ go in `data/processed/`. Fields marked TODO still need to be filled in.
 - **Citation for the report:** TODO
 - **Notes:**
   - Plan: build the road network from OpenStreetMap with OSMnx in iteration 4, and export it to DIMACS `.gr`/`.co` format, so the C++ reader still takes DIMACS files.
-  - Status: not built yet. The case study (section 7) uses straight-line distance at an assumed speed instead.
+  - Status: **cut from scope** (time). Nothing was downloaded. The case study (section 7) uses straight-line distance at an assumed speed instead.
   - Used for: travel times via Dijkstra.
   - Region extracted: TODO
   - OSMnx version and query parameters: TODO

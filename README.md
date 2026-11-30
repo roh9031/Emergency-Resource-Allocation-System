@@ -22,7 +22,7 @@ The full proposal is in [`docs/proposal/`](docs/proposal/).
 | A4 | Urgency-weighted min-cost flow | Exact optimum (main benchmark) |
 | A5 | Max-min fair allocation | Equity benchmark |
 
-Supporting algorithms (all written by us): merge sort, binary search, grid nearest-node search, BFS, Dijkstra, Bellman–Ford.
+Supporting algorithms (all written by us): merge sort, binary search, BFS (Edmonds–Karp), Bellman–Ford. Dijkstra and grid nearest-node search were planned for road travel times and cut from scope (see Known limitations).
 
 ## Current status (iteration 3 prototype)
 
@@ -140,7 +140,7 @@ Real public data for Florida's 51 Milton counties, built by `scripts/build_case_
 
 - demand = 1 kit per 1,000 residents (Census 2025); urgency = 1 + 9 × SVI percentile (1-10), median if missing;
 - depots = the largest open general acute care hospital with a known bed count in each county (psychiatric, rehabilitation, long-term care, military, children's and other types excluded); supply = ρ × total demand, split by beds;
-- travel time = straight-line distance ÷ 50 km/h; a link exists if it is ≤ the deadline (no road network yet).
+- travel time = straight-line distance ÷ 50 km/h; a link exists if it is ≤ the deadline (no road network; cut from scope).
 
 Default scenario ρ = 0.5, deadline 120 min. Sensitivity set: ρ ∈ {0.3, 0.5, 0.9} × deadline ∈ {60, 120, 240} min; results in `data/case_study/milton/sensitivity_results.csv` (all 27 allocations valid):
 
@@ -180,7 +180,7 @@ One test executable (`unit-tests`) runs every test file in [`tests/`](tests/) wi
 | Binary search | Complete | `BinarySearch` template, used by the greedy allocator |
 | Merge sort | Complete | `MergeSort` template (stable) and `UrgencyOrder`, 7 unit tests |
 | A1 greedy (second approach) | Complete over `links.csv` | `LinkGreedyAllocator`, 9 unit tests, in the menu; remaining (iteration 4): depot order by travel time |
-| Road network and Dijkstra travel times | Planned (iteration 4) | replaces `links.csv`: a link exists when travel time ≤ deadline |
+| Road network and Dijkstra travel times | Cut from scope | straight-line travel time at 50 km/h is used instead (case study); see Known limitations |
 | A5 max-min fair | Complete | `MaxMinFairAllocator`: exact binary search over fill rates k/dⱼ with max flow as the check, leftover by A2 until A4 exists; 8 unit tests |
 | A3, A4 (min-cost flow, Bellman–Ford) | Planned (iteration 4) | lexicographic flow and the exact urgency-weighted optimum |
 | Allocation validator, brute-force checker | Complete | `AllocationValidator` checks every result; `BruteForceSolver` matches A2 on 300 random tiny instances |
@@ -191,10 +191,10 @@ One test executable (`unit-tests`) runs every test file in [`tests/`](tests/) wi
 
 ## Known limitations
 
-- **Links are given, not computed from roads.** Sample links come from `links.csv`; the case study derives them from straight-line distance at 50 km/h. Road travel times (Dijkstra) are planned.
+- **Links are given, not computed from roads.** Sample links come from `links.csv`; the case study derives them from straight-line distance at 50 km/h. Road travel times (an OpenStreetMap road graph with Dijkstra) were cut from scope for time; straight-line distance underestimates real travel, especially across water.
 - **No exact optimum yet.** A2 maximises the kits delivered but ignores urgency; A1 follows urgency but never undoes a shipment; A5 maximises the smallest fill rate. The urgency-weighted optimum (A4) is not merged yet, so experiment "gaps" are measured against the best of the methods run.
 - **A1 tries depots in ID order.** Without travel times, each site's depots are tried lowest ID first; in iteration 4 the order becomes nearest depot first.
-- **Coordinates are not used yet.** `lat` and `lon` are read and stored for the road network later.
+- **Coordinates are used only for straight-line distance.** `lat` and `lon` set the case-study links (haversine) and place sites and depots on the web map; no road routing.
 - **A2 looks up sites and depots by linear scan**, which is O(n) per link. That is fine for these sizes. A1 already uses sort once + binary search, and A2 will share that in iteration 4.
 - **No server or web interface yet.** The menu, one-shot mode and `reliefroute-experiments` batch mode are the interfaces.
 
