@@ -4,8 +4,9 @@
  and implements AllocationStrategy
 
  Idea: serve the most urgent site first, as fully as its links allow (its
- depots tried in ascending id order, as core/README.md specifies when there
- are no travel times), then the next most urgent, and so on. A shipment is
+ depots tried nearest first by Link::travelMinutes, equal times lowest id
+ first, as core/README.md specifies; links.csv links all have time 0, so
+ there it is plain id order), then the next most urgent, and so on. A shipment is
  never taken back. The result does not depend on the row order of links.csv
  This is fast and simple, but it can strand supply: on the motivating
  example it ships A->X first, after which Y (reachable only from A) gets
@@ -23,6 +24,7 @@ public:
        Throws std::invalid_argument (before any work is done) for:
          a negative or duplicate depot or site id, a negative link capacity,
          a link to an unknown depot or site, the same depot -> site link twice
+         or a negative / NaN travel time
        Empty data gives an empty result
        m depots, n sites, L links
        Time O(n log n + m log m + L log L + L log m), space O(n + m + L) */
